@@ -60,7 +60,7 @@ void main() {
       expect(s.allows('home'), isTrue);
     });
 
-    test('the server's answer beats the built-in table, and wildcards match', () {
+    test('what the server says beats the built-in table, and wildcards match', () {
       expect(as('owner', ['items:item:read']).can('payroll:payment:create'), isFalse);
       expect(as('x', ['payroll:*']).can('payroll:payment:create'), isTrue);
       expect(as('x', ['payroll:payment:create']).can('payroll:*'), isTrue); // "any payroll action"
@@ -85,7 +85,7 @@ void main() {
       return s;
     }
 
-    test('refreshPermissions takes the server's rights and role, and remembers them', () async {
+    test('refreshPermissions takes the rights and role the server gives, and remembers them', () async {
       final s = await refreshed(as('worker'),
           () => http.Response('{"role":"cashier","allowed":["sales:sale:*"],"by_plant_unit":{}}', 200));
       expect(s.role, 'cashier');
