@@ -312,7 +312,7 @@ class _MachinesScreenState extends State<MachinesScreen> {
   // ---- screen -------------------------------------------------------------
   @override
   Widget build(BuildContext context) {
-    final manage = AppScope.of(context).session.isStaffLead;
+    final manage = AppScope.of(context).session.can('machines:machine:write');
     final onMachines = manage && _view == 0;
     return Screen(
       title: 'Machines and tools',

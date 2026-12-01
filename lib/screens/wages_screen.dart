@@ -103,7 +103,7 @@ class _WagesScreenState extends State<WagesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final manage = AppScope.of(context).session.isStaffLead;
+    final manage = AppScope.of(context).session.can('payroll:payment:create');
     return Screen(
       title: manage ? 'Wages' : 'My pay',
       body: manage ? _everyone() : _mine(),

@@ -162,7 +162,7 @@ class _ScansScreenState extends State<ScansScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: BrandAppBar(
-        title: widget.session.isStaffLead ? 'All scans' : 'My scans',
+        title: widget.session.can('scans:job:process') ? 'All scans' : 'My scans',
         subtitle: waiting > 0 ? '$waiting waiting for the workshop PC' : null,
         onMenu: AppScope.of(context).menu,
       ),

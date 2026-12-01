@@ -26,7 +26,7 @@ void main() {
     expect(seen('sales'), containsAll(['bill', 'buyers', 'history', 'workforce']));
     expect(seen('achari'), {'home', 'stock', 'workforce', 'lab', 'wages', 'machines'});
     expect(seen('worker'), {'home', 'stock', 'workforce', 'lab', 'wages'});
-    expect(as_('worker').canSell, isFalse);
+    expect(as_('worker').can('sales:sale:create'), isFalse);
   });
 
   test('the side panel has the desktop\'s order, headings and names', () {

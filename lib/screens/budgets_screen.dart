@@ -130,7 +130,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final owner = AppScope.of(context).session.isOwner;
+    final owner = AppScope.of(context).session.can('budgets:budget:write');
     return Screen(
       title: 'Budgets',
       body: Loader<(List, List)>(

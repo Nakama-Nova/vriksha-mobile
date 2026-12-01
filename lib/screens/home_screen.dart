@@ -22,7 +22,7 @@ class HomeScreen extends StatelessWidget {
     Widget actions() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           heading('Quick actions'),
           Wrap(spacing: 10, runSpacing: 10, children: [
-            if (s.canSell)
+            if (s.can('sales:sale:create'))
               FilledButton.icon(
                   onPressed: () => scope.go('bill'),
                   icon: const Icon(Icons.receipt_long),
@@ -31,7 +31,7 @@ class HomeScreen extends StatelessWidget {
                 onPressed: () => scope.go('stock'),
                 icon: const Icon(Icons.inventory_2_outlined),
                 label: const Text('View stock')),
-            if (s.canSell)
+            if (s.can('sales:customer:write'))
               OutlinedButton.icon(
                   onPressed: () => scope.go('buyers'),
                   icon: const Icon(Icons.person_add_alt),
@@ -42,7 +42,7 @@ class HomeScreen extends StatelessWidget {
     return Screen(
       title: greeting,
       subtitle: sub,
-      body: s.isStaffLead
+      body: s.can('reports:dashboard:read')
           ? Loader<Map>(
               load: (api) async => (await api.getJson('/dashboard/summary')) as Map,
               builder: (c, d, reload) => ListView(padding: const EdgeInsets.all(20), children: [

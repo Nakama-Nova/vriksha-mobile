@@ -43,7 +43,7 @@ class _BuyersScreenState extends State<BuyersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canEdit = AppScope.of(context).session.canSell;
+    final canEdit = AppScope.of(context).session.can('sales:customer:write');
     return Screen(
       title: 'Buyers',
       fab: canEdit ? addFab('Add buyer', _save) : null,

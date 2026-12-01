@@ -275,8 +275,8 @@ class _ProjectPageState extends State<ProjectPage> {
             Wrap(spacing: 8, runSpacing: 8, children: [
               OutlinedButton(onPressed: () => _edit(d), child: const Text('Edit')),
               OutlinedButton(onPressed: () => _makeDesign(d), child: const Text('Make a design')),
-              if (session.isOwner) OutlinedButton(onPressed: () => _cost(d), child: const Text('What it has cost')),
-              if (session.isOwner && kind == 'temple' && d['status'] == 'restored')
+              if (session.can('restoration:cost:read')) OutlinedButton(onPressed: () => _cost(d), child: const Text('What it has cost')),
+              if (session.can('letters:completion_certificate:issue') && kind == 'temple' && d['status'] == 'restored')
                 OutlinedButton(onPressed: () => issueLetter(context, 'completion_certificate', restoration: d), child: const Text('Certificate of completion')),
             ]),
             gap(6),

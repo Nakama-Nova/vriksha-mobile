@@ -96,8 +96,8 @@ class _PlacesScreenState extends State<PlacesScreen> {
   @override
   Widget build(BuildContext context) {
     final session = AppScope.of(context).session;
-    final canMove = session.isStaffLead;
-    final owner = session.isOwner;
+    final canMove = session.can('inventory:stock_location:transfer');
+    final owner = session.can('plants:plant_unit:write');
     return Screen(
       title: 'Places',
       fab: owner ? addFab('Add place', _savePlace) : null,

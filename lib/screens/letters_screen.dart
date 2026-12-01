@@ -36,11 +36,7 @@ const _letterhead = <(String, String)>[
   ('footer_note', 'Footer line'),
 ];
 
-bool mayIssue(Session s, String kind) => switch (kind) {
-      'quotation' || 'order_confirmation' => s.isStaffLead || s.role == 'sales',
-      'purchase_receipt' => s.isStaffLead,
-      _ => s.isOwner, // the certificate of completion
-    };
+bool mayIssue(Session s, String kind) => s.can('letters:$kind:issue');
 
 String _slug(String kind) => kind.replaceAll('_', '-');
 
@@ -273,7 +269,7 @@ class _LettersScreenState extends State<LettersScreen> {
               ),
             ),
           ]),
-          if (session.isOwner)
+          if (session.can('letters:profile:write'))
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(onPressed: _editLetterhead, child: const Text('Edit the letterhead')),
@@ -297,7 +293,7 @@ class _LettersScreenState extends State<LettersScreen> {
                 ]),
                 onTap: () => actionSheet(context, '${l['number']}', [
                   ('Open the PDF', () => openLetterPdf(context, l)),
-                  if (session.isOwner && l['status'] != 'void') ('Void this letter', () => _void(l)),
+                  if (session.can('letters:letter:void') && l['status'] != 'void') ('Void this letter', () => _void(l)),
                 ]),
               ),
             ),

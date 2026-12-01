@@ -71,7 +71,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final owner = AppScope.of(context).session.isOwner;
+    final owner = AppScope.of(context).session.can('expenses:expense:void');
     final (start, end) = periodRange(_period);
     final q = <String, String>{'start_date': ?start, 'end_date': ?end};
     return Screen(
