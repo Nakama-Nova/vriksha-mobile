@@ -53,7 +53,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(28),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Image.asset('assets/brand/logo.png', height: 150, semanticLabel: 'Vriksha Studio'),
+                Image.asset('assets/brand/logo.png', height: 150, semanticLabel: 'Vriksha Studios'),
                 const SizedBox(height: 10),
                 const Text('Staff sign in', style: TextStyle(color: textMuted)),
                 const SizedBox(height: 24),
