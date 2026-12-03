@@ -14,7 +14,7 @@ class AboutScreen extends StatelessWidget {
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Center(child: Image.asset('assets/brand/logo.png', height: 200, semanticLabel: 'Vriksha Studio')),
+            Center(child: Image.asset('assets/brand/logo.png', height: 200, semanticLabel: 'Vriksha Studios')),
             const SizedBox(height: 24),
             const Text('Souvenir, 1983', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),

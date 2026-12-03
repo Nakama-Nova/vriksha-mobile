@@ -171,7 +171,7 @@ class _HomeShellState extends State<HomeShell> {
                   height: 52,
                   padding: const EdgeInsets.all(5),
                   decoration: BoxDecoration(color: surfaceWarm, borderRadius: BorderRadius.circular(12)),
-                  child: Image.asset('assets/brand/logo-vs.png', semanticLabel: 'Vriksha Studio'),
+                  child: Image.asset('assets/brand/logo-vs.png', semanticLabel: 'Vriksha Studios'),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
