@@ -391,7 +391,7 @@ class ApiClient {
       _body('POST', path, body, query);
   Future<dynamic> putJson(String path, Object body) => _body('PUT', path, body, null);
   Future<dynamic> patchJson(String path, [Object? body]) => _body('PATCH', path, body, null);
-  Future<dynamic> deleteJson(String path) => _body('DELETE', path, null, null);
+  Future<dynamic> deleteJson(String path, [Map<String, String>? query]) => _body('DELETE', path, null, query);
 
   /// Every product: the server returns at most 100 per call, so read page by page.
   Future<List<Map<String, dynamic>>> allItems() async {

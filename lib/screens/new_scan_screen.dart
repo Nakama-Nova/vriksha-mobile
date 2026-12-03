@@ -39,12 +39,12 @@ class _NewScanScreenState extends State<NewScanScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.session.isStaffLead) {
+    if (widget.session.can('scans:job:process')) {
       widget.session.api.items().then((v) {
         if (mounted) setState(() => _items = v);
       }).catchError((_) {});
     }
-    if (widget.session.canRestore) {
+    if (widget.session.can('restoration:project:access')) {
       widget.session.api.restorations().then((v) {
         if (mounted) setState(() => _restorations = v);
       }).catchError((_) {});
@@ -265,7 +265,7 @@ class _NewScanScreenState extends State<NewScanScreen> {
           ],
           onChanged: uploading ? null : (v) => setState(() => _quality = v ?? 'normal'),
         ),
-        if (widget.session.canRestore && _restorations.isNotEmpty) ...[
+        if (widget.session.can('restoration:project:access') && _restorations.isNotEmpty) ...[
           const SizedBox(height: 12),
           DropdownButtonFormField<String?>(
             initialValue: _restorationId,
@@ -289,7 +289,7 @@ class _NewScanScreenState extends State<NewScanScreen> {
             onChanged: uploading ? null : (v) => setState(() => _gcode = v ?? false),
           ),
         ],
-        if (widget.session.isStaffLead && _items.isNotEmpty && _restorationId == null) ...[
+        if (widget.session.can('scans:job:process') && _items.isNotEmpty && _restorationId == null) ...[
           const SizedBox(height: 12),
           DropdownButtonFormField<String?>(
             initialValue: _itemId,

@@ -1,0 +1,77 @@
+/// What the built-in roles may do, as the backend's actions. Used only while the server has
+/// not said (an old server with no GET /iam/me, or no answer yet on a first offline start),
+/// so the app behaves as it did when roles were a fixed list. A copy of the desktop's
+/// services/builtin_roles.py, which copies the backend's app/iam/defaults.py.
+const _paymaster = [
+  'payroll:summary:read', 'payroll:entry:write', 'payroll:advance:write',
+  'payroll:payment:create', 'payroll:records:read_all',
+];
+const _attendanceDesk = ['attendance:record:write', 'attendance:record:read_all'];
+const _attendanceBoss = [..._attendanceDesk, 'attendance:record:edit', 'attendance:presence:mark'];
+const _salesDesk = [
+  'sales:sale:create', 'sales:sale:read', 'sales:order:create', 'sales:order:read',
+  'sales:order:payment_add', 'sales:order:invoice', 'sales:invoice:read',
+  'sales:customer:read', 'sales:customer:write', 'purchases:purchase:read',
+  'sales:payment:add', 'sales:credit_note:read',
+];
+const _salesBoss = [
+  ..._salesDesk, 'sales:sale:edit', 'sales:order:update', 'sales:order:delete',
+  'sales:customer:delete', 'purchases:purchase:create', 'purchases:purchase:confirm',
+  'sales:payment:void', 'sales:sale:return',
+];
+const _floorView = ['items:item:read', 'attendance:record:read_own'];
+const _productionBoss = [
+  'production:job:create', 'production:job:read', 'production:job:assign', 'production:job:run',
+  'bom:entry:read', 'items:item:read', 'attendance:record:read_own', 'items:cost:read',
+  'items:item:write', 'items:stock:adjust', 'inventory:raw_material:read',
+  'inventory:raw_material:write', 'inventory:raw_material:adjust',
+  'inventory:stock_location:view', 'inventory:stock_location:transfer',
+  'inventory:master:read', 'inventory:master:write', 'machines:machine:read',
+  'machines:machine:write', 'machines:tool:view', 'machines:tool:manage',
+];
+const _achari = [
+  'production:job:read', 'bom:entry:read', 'bom:entry:write', 'lab:part:read',
+  'items:item:read', 'attendance:record:read_own', 'machines:tool:view',
+];
+const _labBoss = [
+  'lab:part:read', 'lab:part:edit', 'scans:job:work', 'scans:job:process',
+  'expenses:expense:write', 'assets:file:read', 'assets:file:read_all', 'assets:file:write',
+];
+const _artisan = ['lab:part:read', 'restoration:project:access', 'scans:job:work', 'assets:file:read'];
+const _docsDesk = ['letters:quotation:issue', 'letters:order_confirmation:issue'];
+const _docsBoss = [
+  ..._docsDesk, 'letters:purchase_receipt:issue', 'letters:payslip:issue',
+  'budgets:budget:read', 'reports:report:read', 'reports:dashboard:read',
+];
+const _peopleDesk = ['people:user:read'];
+const _peopleBoss = [
+  ..._peopleDesk, 'people:user:read_pay', 'people:user:id_card', 'comments:comment:review',
+  'site:content:manage', 'site:stats:read',
+];
+
+const builtinActions = <String, List<String>>{
+  'owner': ['*'],
+  'manager': [
+    'finance:ledger:read', 'iam:role:read', 'iam:role:write', 'iam:user_role:assign',
+    ..._paymaster, ..._attendanceBoss, ..._salesBoss, ..._productionBoss, ..._labBoss,
+    ..._docsBoss, ..._peopleBoss,
+    'leave:request:create', 'leave:request:approve', 'leave:request:read_all',
+  ],
+  'accountant': ['finance:ledger:read', 'finance:balance_sheet:read'],
+  'sales': [
+    ..._attendanceDesk, ..._salesDesk, ..._floorView, 'inventory:stock_location:view',
+    ..._docsDesk, ..._peopleDesk,
+  ],
+  'achari': _achari,
+  'worker': [..._floorView, 'lab:part:read'],
+  'artisan': [..._floorView, ..._artisan],
+};
+
+/// Does [pattern] (with `*` for "anything") match [text]?
+bool _glob(String pattern, String text) =>
+    RegExp('^${pattern.split('*').map(RegExp.escape).join('.*')}\$').hasMatch(text);
+
+/// May someone holding [granted] do [action]? A wildcard on either side matches, so
+/// asking `payroll:*` means "any payroll action" (the same rule as the desktop's can()).
+bool permits(Iterable<String> granted, String action) =>
+    granted.any((p) => _glob(p, action) || _glob(action, p));

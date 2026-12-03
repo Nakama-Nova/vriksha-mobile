@@ -177,10 +177,10 @@ class _WorkforceScreenState extends State<WorkforceScreen> {
     final s = AppScope.of(context).session;
     return Screen(
       title: 'Attendance',
-      subtitle: s.canSell ? null : 'Your attendance history',
+      subtitle: s.can('attendance:record:read_all') ? null : 'Your attendance history',
       body: Loader<_Data>(
         key: ValueKey(_gen),
-        load: (api) => _load(api, s.canSell),
+        load: (api) => _load(api, s.can('attendance:record:read_all')),
         builder: (c, d, reload) {
           final (users, records, today, places, team, teamToday) = d;
           // The open record (checked in, not out) of each person: the latest one.
@@ -193,7 +193,7 @@ class _WorkforceScreenState extends State<WorkforceScreen> {
           return ListView(padding: const EdgeInsets.all(16), children: [
             _myDay(today, places),
             ..._myTeam(team, teamToday),
-            if (s.canSell && users.isNotEmpty) ...[
+            if (s.can('attendance:record:read_all') && users.isNotEmpty) ...[
               gap(12),
               WarmCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -225,7 +225,7 @@ class _WorkforceScreenState extends State<WorkforceScreen> {
                         child: const Text('Check in'),
                       ),
                     ),
-                    if (s.isStaffLead) ...[
+                    if (s.can('attendance:record:edit')) ...[
                       const SizedBox(width: 10),
                       Expanded(
                         child: OutlinedButton(

@@ -50,7 +50,7 @@ class _StockScreenState extends State<StockScreen> {
   String _q = '';
   int _gen = 0;
 
-  bool get _canEdit => AppScope.of(context).session.isStaffLead;
+  bool get _canEdit => AppScope.of(context).session.can('items:item:write');
 
   List<F> _fields([Map? i]) => [
         F('name', 'Name', initial: i?['name'], required: true),

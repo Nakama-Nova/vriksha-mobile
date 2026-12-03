@@ -61,7 +61,7 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final owner = AppScope.of(context).session.isOwner;
+    final owner = AppScope.of(context).session.can('inventory:raw_material:delete');
     return Screen(
       title: 'Materials',
       fab: addFab('Add material', _save),

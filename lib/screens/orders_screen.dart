@@ -195,7 +195,7 @@ class _OrderPageState extends State<OrderPage> {
   late Map<String, dynamic> _o = widget.order;
 
   ApiClient get _api => AppScope.of(context).session.api;
-  bool get _manage => AppScope.of(context).session.isStaffLead;
+  bool get _manage => AppScope.of(context).session.can('sales:order:update');
   String get _id => '${_o['id']}';
   double get _due => numOf(_o['balance_due']).toDouble();
 
