@@ -85,6 +85,7 @@ const _navActions = <String, List<String>>{
   'designs': ['restoration:project:access'],
   'machines': ['machines:tool:view'],
   'workforce': ['attendance:record:read_own', 'attendance:record:read_all'],
+  'leave': ['leave:request:create', 'leave:request:approve'],
   'wages': ['payroll:records:read_all'],
   'staff': ['people:user:create', 'people:user:update'],
   'expenses': ['expenses:expense:write'],

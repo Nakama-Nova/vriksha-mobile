@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'documents_page.dart';
 
 const _roles = <(String, Object?)>[
   ('Owner', 'owner'),
   ('Manager', 'manager'),
   ('Sales', 'sales'),
   ('Achari (carpenter)', 'achari'),
+  ('Artisan', 'artisan'),
   ('Worker', 'worker'),
 ];
 final roleWords = {for (final r in _roles) r.$2 as String: r.$1};
@@ -39,6 +42,7 @@ class StaffScreen extends StatefulWidget {
 class _StaffScreenState extends State<StaffScreen> {
   int _gen = 0;
   String? _me;
+  List<(String, Object?)> _choices = _roles; // the server's roles, custom ones too
 
   Future<void> _save([Map? u]) async {
     final adding = u == null;
@@ -47,7 +51,11 @@ class _StaffScreenState extends State<StaffScreen> {
       F('full_name', 'Name', initial: u?['full_name']),
       F('email', 'Email', initial: u?['email'], required: true),
       F('phone', 'Phone', initial: u?['phone']),
-      if (u == null || u['id'] != _me) F('role', 'Role', kind: K.choice, choices: _roles, initial: u?['role'] ?? 'worker'),
+      if (u == null || u['id'] != _me)
+        F('role', 'Role', kind: K.choice, initial: u?['role'] ?? 'worker', choices: [
+          ..._choices,
+          if (u != null && !_choices.any((c) => c.$2 == u['role'])) ('${u['role']}', u['role']),
+        ]),
       F('base_daily_wage', 'Daily wage', kind: K.money, initial: u?['base_daily_wage']),
       F('overtime_rate_per_hour', 'Overtime rate per hour', kind: K.money, initial: u?['overtime_rate_per_hour']),
       if (adding) const F('password', 'Password (8 or more characters)', kind: K.password, required: true),
@@ -87,6 +95,17 @@ class _StaffScreenState extends State<StaffScreen> {
     }
   }
 
+  /// Roles are edited on the server, so offer what it has; keep the built-in list if we may
+  /// not read them.
+  Future<void> _loadRoles(ApiClient api) async {
+    try {
+      final rows = (await api.getJson('/iam/roles') as List).cast<Map>();
+      if (rows.isNotEmpty) _choices = [for (final r in rows) ('${r['label']}', r['key'])];
+    } on ApiException {
+      _choices = _roles;
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Screen(
         title: 'Staff',
@@ -95,6 +114,7 @@ class _StaffScreenState extends State<StaffScreen> {
           key: ValueKey(_gen),
           load: (api) async {
             _me = '${(await api.getJson('/auth/me') as Map)['id']}';
+            await _loadRoles(api);
             final rows = [...(await api.getJson('/auth/') as List)];
             rows.sort((a, b) => a['is_active'] == b['is_active']
                 ? '${a['username']}'.compareTo('${b['username']}')
@@ -108,7 +128,7 @@ class _StaffScreenState extends State<StaffScreen> {
                 child: RowCard(
                   title: '${u['full_name'] ?? u['username']}${u['id'] == _me ? '  (you)' : ''}',
                   lines: [
-                    '${u['username']} · ${roleWords['${u['role']}'] ?? u['role']}',
+                    '${u['username']} · ${{for (final r in _choices) r.$2: r.$1}[u['role']] ?? u['role']}',
                     '${u['phone'] ?? ''}',
                     'Daily wage ${rupees(u['base_daily_wage'], dp: 0)}',
                   ],
@@ -116,6 +136,10 @@ class _StaffScreenState extends State<StaffScreen> {
                   onTap: () => actionSheet(context, '${u['username']}', [
                     ('Edit', () => _save(u)),
                     ('Reset password', () => _reset(u)),
+                    if (AppScope.of(context).session.can('people:user:read_documents'))
+                      ('Documents', () => pushScoped<void>(context, DocumentsPage(user: u))),
+                    if (u['id'] == _me || AppScope.of(context).session.can('people:user:id_card'))
+                      ('ID card', () => openPdf(context, '/people/users/${u['id']}/id-card.pdf', 'id-card-${u['username']}')),
                     if (u['id'] != _me) (u['is_active'] == true ? 'Switch off' : 'Switch on', () => _toggle(u)),
                   ]),
                 ),

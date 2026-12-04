@@ -38,7 +38,7 @@ void main() {
     expect(bySection['Selling'], ['New Bill', 'Bill History', 'Orders', 'Buyers', 'Letters']);
     expect(bySection['Stock and buying'], ['Stock', 'Materials', 'Purchases', 'Places']);
     expect(bySection['Workshop'], ['3D Lab', 'Restoration', 'Designs', 'Machines and tools']);
-    expect(bySection['People and pay'], ['Attendance', 'Wages', 'Staff']);
+    expect(bySection['People and pay'], ['Attendance', 'Leave', 'Wages', 'Staff']);
     expect(bySection['Money'], ['Expenses', 'Profit', 'Budgets', 'Reports']);
   });
 

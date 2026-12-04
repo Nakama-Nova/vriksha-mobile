@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:printing/printing.dart';
 
 import 'api.dart';
 import 'session.dart';
@@ -130,6 +131,23 @@ Future<bool> guard(BuildContext c, Future<void> Function() call, {String? done})
   } on ApiException catch (e) {
     if (e.status != 401 && c.mounted) snack(c, e.message);
     return false;
+  }
+}
+
+/// Fetch a PDF from the server and hand it to the phone: share it, save it, or print it.
+Future<void> openPdf(BuildContext c, String path, String name) async {
+  final api = AppScope.of(c).session.api;
+  try {
+    final bytes = await api.getBytes(path);
+    if (bytes.length < 4 || String.fromCharCodes(bytes.take(4)) != '%PDF') {
+      if (c.mounted) snack(c, 'The server sent something that is not a PDF.');
+      return;
+    }
+    await Printing.sharePdf(bytes: bytes, filename: '${name.replaceAll('/', '-')}.pdf');
+  } on ApiException catch (e) {
+    if (e.status != 401 && c.mounted) snack(c, e.message);
+  } catch (_) {
+    if (c.mounted) snack(c, 'The PDF could not be opened. Try again.');
   }
 }
 

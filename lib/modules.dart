@@ -7,6 +7,7 @@ import 'screens/designs_screen.dart';
 import 'screens/expenses_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/leave_screen.dart';
 import 'screens/letters_screen.dart';
 import 'screens/machines_screen.dart';
 import 'screens/materials_screen.dart';
@@ -55,6 +56,7 @@ final modules = <Module>[
   Module('designs', 'Designs', '🎨', (_) => const DesignsScreen(), section: 'Workshop'),
   Module('machines', 'Machines and tools', '🛠️', (_) => const MachinesScreen(), section: 'Workshop'),
   Module('workforce', 'Attendance', '👷', (_) => const WorkforceScreen(), section: 'People and pay'),
+  Module('leave', 'Leave', '📅', (_) => const LeaveScreen(), section: 'People and pay'),
   Module('wages', 'Wages', '💰', (_) => const WagesScreen(), section: 'People and pay'),
   Module('staff', 'Staff', '👥', (_) => const StaffScreen(), section: 'People and pay'),
   Module('expenses', 'Expenses', '💸', (_) => const ExpensesScreen(), section: 'Money'),
