@@ -7,6 +7,15 @@ import '../theme.dart';
 const notPlaced = 'Not placed yet';
 const _placeKinds = <(String, Object?)>[('Plant unit', 'plant'), ('Shop', 'shop')];
 
+/// The states the shop works in or will; any other can be typed.
+const shopStates = ['Andhra Pradesh', 'Tamil Nadu', 'Karnataka'];
+
+/// The state to save for a place: a typed one wins over the picked one; "" clears it.
+String placeState(Map v) {
+  final typed = '${v['other_state'] ?? ''}'.trim();
+  return typed.isNotEmpty ? typed : '${v['state'] ?? ''}';
+}
+
 /// "2", "2.5", "0.25": no trailing zeros.
 String qtyText(Object? v) => numOf(v).toStringAsFixed(4).replaceFirst(RegExp(r'\.?0+$'), '');
 
@@ -58,11 +67,18 @@ class _PlacesScreenState extends State<PlacesScreen> {
   }
 
   Future<void> _savePlace([Map? p]) async {
+    final state = '${p?['state'] ?? ''}';
     final v = await showForm(context, p == null ? 'Add place' : 'Edit place', [
       F('name', 'Name', required: true, initial: p?['name'], hint: 'e.g. Carving unit'),
       F('code', 'Code', required: true, initial: p?['code'], hint: 'Short code, e.g. U1'),
       F('kind', 'Kind', kind: K.choice, choices: _placeKinds, initial: p?['kind'] ?? 'plant'),
+      F('state', 'State (decides professional tax)', kind: K.choice, initial: state, choices: [
+        ('Not set', ''),
+        for (final s in {...shopStates, if (state.isNotEmpty) state}) (s, s),
+      ]),
+      const F('other_state', 'Another state, if not listed'),
       F('has_till', 'Has a till (takes payment at the counter)', kind: K.flag, initial: p?['has_till'] == true),
+      F('require_till', 'Refuse bills here until a till shift is open (needs a till)', kind: K.flag, initial: p?['require_till'] == true),
       F('latitude', 'Latitude', kind: K.number, initial: p?['latitude']),
       F('longitude', 'Longitude', kind: K.number, initial: p?['longitude']),
       F('radius_m', 'Attendance radius (m)', kind: K.number, initial: p?['radius_m'] ?? 100),
@@ -70,6 +86,7 @@ class _PlacesScreenState extends State<PlacesScreen> {
     ]);
     if (v == null || !mounted) return;
     if ('${v['code']}'.length > 10) return snack(context, 'The code can be at most 10 characters.');
+    if (placeState(v).length > 40) return snack(context, 'The state can be at most 40 characters.');
     final radius = numOf(v['radius_m']);
     if (radius < 1 || radius > 5000) return snack(context, 'The attendance radius must be between 1 and 5000 m.');
     final lat = numOf(v['latitude']), lng = numOf(v['longitude']);
@@ -78,7 +95,9 @@ class _PlacesScreenState extends State<PlacesScreen> {
       'name': v['name'],
       'code': v['code'],
       'kind': v['kind'],
+      'state': placeState(v),
       'has_till': v['has_till'],
+      'require_till': v['require_till'] == true && v['has_till'] == true, // off with the till, as on the desktop
       'latitude': lat,
       'longitude': lng,
       'radius_m': radius,

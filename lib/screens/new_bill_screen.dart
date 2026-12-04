@@ -4,17 +4,22 @@ import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'bill_lines.dart';
+import 'till_screen.dart';
 
-class _Line {
-  _Line(this.id, this.name, this.price, this.gst);
-  final String id;
-  final String name;
-  final num price;
-  final num gst;
-  int qty = 1;
+/// Places that can sell at a counter: those with a till, or a shop (the desktop's rule).
+List<Map> sellingPlaces(List<Map> places) =>
+    [for (final p in places) if (p['is_active'] != false && (p['has_till'] == true || p['kind'] == 'shop')) p];
+
+/// The last place chosen if it still sells, else the only shop, else the first.
+String? startPlace(List<Map> sellers, String? last) {
+  if (sellers.isEmpty) return null;
+  if (sellers.any((p) => '${p['id']}' == last)) return last;
+  final shops = [for (final p in sellers) if (p['kind'] == 'shop') p];
+  return '${(shops.length == 1 ? shops : sellers).first['id']}';
 }
 
-/// New Bill: find or name the buyer, add products, create the bill.
+/// New Bill: find or name the buyer, add products, timber or recovered items, create the bill.
 class NewBillScreen extends StatefulWidget {
   const NewBillScreen({super.key});
   @override
@@ -24,8 +29,10 @@ class NewBillScreen extends StatefulWidget {
 class _NewBillScreenState extends State<NewBillScreen> {
   final _phone = TextEditingController();
   final _name = TextEditingController();
-  final _cart = <_Line>[];
+  final _cart = <BillLine>[];
   List<Map<String, dynamic>> _items = [];
+  List<Map> _sellers = [];
+  static String? _lastPlace; // remembered for as long as the app runs
   TextEditingController? _search;
   String? _loadError;
   bool _busy = false;
@@ -46,8 +53,21 @@ class _NewBillScreenState extends State<NewBillScreen> {
     super.dispose();
   }
 
+  /// Asked only when there is a choice: with one place the server fills it in.
+  String? get _soldFrom => _sellers.length < 2 ? null : startPlace(_sellers, _lastPlace);
+
+  Future<void> _loadPlaces(ApiClient api) async {
+    try {
+      final sellers = sellingPlaces(((await api.getJson('/plant-units/')) as List).cast<Map>());
+      if (mounted) setState(() => _sellers = sellers);
+    } on ApiException {
+      // carry on without asking
+    }
+  }
+
   Future<void> _loadItems() async {
     final scope = AppScope.of(context);
+    _loadPlaces(scope.session.api);
     try {
       final items = await scope.session.api.allItems();
       if (mounted) setState(() => _items = items);
@@ -65,14 +85,23 @@ class _NewBillScreenState extends State<NewBillScreen> {
       if (have.isNotEmpty) {
         have.first.qty++;
       } else {
-        _cart.add(_Line(id, '${item['name']}', numOf(item['selling_price']), numOf(item['gst_percent'])));
+        _cart.add(BillLine.product(id, '${item['name']}', numOf(item['selling_price']), numOf(item['gst_percent'])));
       }
     });
     _search?.clear();
   }
 
-  num get _subtotal => _cart.fold<num>(0, (a, l) => a + l.price * l.qty);
-  num get _tax => _cart.fold<num>(0, (a, l) => a + l.price * l.qty * l.gst / 100);
+  num get _subtotal => _cart.fold<num>(0, (a, l) => a + l.base);
+  num get _tax => _cart.fold<num>(0, (a, l) => a + l.tax);
+
+  Future<void> _addOwn(Future<BillLine?> Function() ask) async {
+    final line = await ask();
+    if (line == null || !mounted) return;
+    setState(() {
+      _clientId = null;
+      _cart.add(line);
+    });
+  }
 
   Future<void> _lookup() async {
     final phone = _phone.text.trim();
@@ -109,11 +138,13 @@ class _NewBillScreenState extends State<NewBillScreen> {
       cust ??= await api.postJson('/customers', {'name': name, 'phone': phone, 'address': ''});
       _clientId ??= newClientId();
       sale = await api.postJson('/sales', {
-        'items': [for (final l in _cart) {'item_id': l.id, 'quantity': l.qty}],
+        'items': [for (final l in _cart) l.request],
+        'location_id': ?_soldFrom,
         'customer_id': (cust as Map)['id'],
         'client_id': _clientId,
       }) as Map;
     });
+    tillChanged.value++; // new takings, or the server just refused for want of a till
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok || sale == null) return;
@@ -156,6 +187,24 @@ class _NewBillScreenState extends State<NewBillScreen> {
             gap(),
             TextField(controller: _name, decoration: const InputDecoration(labelText: 'Buyer name')),
             gap(14),
+            if (_sellers.length >= 2) ...[
+              DropdownButtonFormField<String>(
+                key: ValueKey('from$_soldFrom'),
+                initialValue: _soldFrom,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Sold from'),
+                items: [for (final p in _sellers) DropdownMenuItem(value: '${p['id']}', child: Text('${p['name']}'))],
+                onChanged: (v) => setState(() {
+                  _lastPlace = v;
+                  _clientId = null;
+                }),
+              ),
+              gap(),
+            ],
+            if (tillTarget(_sellers, startPlace(_sellers, _lastPlace),
+                    (p) => AppScope.of(context).session.can('pos:till:open', p))
+                case final till?)
+              TillHint(till),
             if (_loadError != null)
               Text(_loadError!, style: const TextStyle(color: badRed))
             else
@@ -178,6 +227,14 @@ class _NewBillScreenState extends State<NewBillScreen> {
                   );
                 },
               ),
+            gap(),
+            Wrap(spacing: 10, runSpacing: 8, children: [
+              OutlinedButton(onPressed: () => _addOwn(() => addTimber(context, _soldFrom)), child: const Text('Add timber')),
+              if (AppScope.of(context).session.can('demolition:building:write'))
+                OutlinedButton(
+                    onPressed: () => _addOwn(() => addRecovered(context, {for (final l in _cart) l.id})),
+                    child: const Text('Add recovered')),
+            ]),
             gap(14),
             if (_cart.isEmpty) hint('No items yet. Search above and tap a product to add it.'),
             for (final l in _cart)
@@ -185,15 +242,25 @@ class _NewBillScreenState extends State<NewBillScreen> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: RowCard(
                   title: l.name,
-                  lines: ['${rupees(l.price)} each · ${rupees(l.price * l.qty * (1 + l.gst / 100))}'],
+                  lines: [
+                    if (l.server == null)
+                      '${rupees(l.price)} each · ${rupees(l.base + l.tax)}'
+                    else ...[
+                      l.tag,
+                      '${l.unit == null ? '' : '${rupees(l.price)}/${l.unit} · '}${rupees(l.base + l.tax)}',
+                    ],
+                  ],
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    IconButton(
-                        onPressed: l.qty > 1 ? () => setState(() { l.qty--; _clientId = null; }) : null,
-                        icon: const Icon(Icons.remove_circle_outline)),
-                    Text('${l.qty}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                    IconButton(
-                        onPressed: () => setState(() { l.qty++; _clientId = null; }),
-                        icon: const Icon(Icons.add_circle_outline)),
+                    // timber and recovered lines are removed and added again to change them
+                    if (l.server == null) ...[
+                      IconButton(
+                          onPressed: l.qty > 1 ? () => setState(() { l.qty--; _clientId = null; }) : null,
+                          icon: const Icon(Icons.remove_circle_outline)),
+                      Text('${l.qty}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      IconButton(
+                          onPressed: () => setState(() { l.qty++; _clientId = null; }),
+                          icon: const Icon(Icons.add_circle_outline)),
+                    ],
                     IconButton(
                         onPressed: () => setState(() { _cart.remove(l); _clientId = null; }),
                         icon: const Icon(Icons.close, color: badRed)),

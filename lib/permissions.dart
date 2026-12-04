@@ -9,16 +9,22 @@ const _paymaster = [
 const _attendanceDesk = ['attendance:record:write', 'attendance:record:read_all'];
 const _attendanceBoss = [..._attendanceDesk, 'attendance:record:edit', 'attendance:presence:mark'];
 const _salesDesk = [
-  'sales:sale:create', 'sales:sale:read', 'sales:order:create', 'sales:order:read',
+  'pos:till:open', 'sales:sale:create', 'sales:sale:read', 'sales:order:create', 'sales:order:read',
   'sales:order:payment_add', 'sales:order:invoice', 'sales:invoice:read',
   'sales:customer:read', 'sales:customer:write', 'purchases:purchase:read',
   'sales:payment:add', 'sales:credit_note:read',
 ];
 const _salesBoss = [
-  ..._salesDesk, 'sales:sale:edit', 'sales:order:update', 'sales:order:delete',
+  ..._salesDesk, 'pos:till:cash_move', 'pos:till:manage', 'sales:sale:edit','sales:order:update', 'sales:order:delete',
   'sales:customer:delete', 'purchases:purchase:create', 'purchases:purchase:confirm',
   'sales:payment:void', 'sales:sale:return',
 ];
+const _labourBoss = [
+  'labour:casual:read', 'labour:casual:mark', 'labour:casual:write', 'labour:casual:pay',
+];
+const _statutoryBoss = ['statutory:payroll:read', 'statutory:structure:write'];
+const _timberView = ['timber:lot:read'];
+const _timberBoss = [..._timberView, 'timber:lot:receive', 'timber:lot:move', 'timber:lot:issue', 'timber:master:write'];
 const _floorView = ['items:item:read', 'attendance:record:read_own'];
 const _productionBoss = [
   'production:job:create', 'production:job:read', 'production:job:assign', 'production:job:run',
@@ -54,7 +60,7 @@ const builtinActions = <String, List<String>>{
   'manager': [
     'finance:ledger:read', 'iam:role:read', 'iam:role:write', 'iam:user_role:assign',
     ..._paymaster, ..._attendanceBoss, ..._salesBoss, ..._productionBoss, ..._labBoss,
-    ..._docsBoss, ..._peopleBoss,
+    ..._docsBoss, ..._peopleBoss, ..._labourBoss, ..._timberBoss, ..._statutoryBoss,
     'leave:request:create', 'leave:request:approve', 'leave:request:read_all',
   ],
   'accountant': ['finance:ledger:read', 'finance:balance_sheet:read'],
@@ -62,7 +68,7 @@ const builtinActions = <String, List<String>>{
     ..._attendanceDesk, ..._salesDesk, ..._floorView, 'inventory:stock_location:view',
     ..._docsDesk, ..._peopleDesk,
   ],
-  'achari': _achari,
+  'achari': [..._achari, ..._timberView],
   'worker': [..._floorView, 'lab:part:read'],
   'artisan': [..._floorView, ..._artisan],
 };

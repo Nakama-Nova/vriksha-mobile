@@ -21,10 +21,10 @@ void main() {
     final ids = modules.map((m) => m.id).toList();
     Set<String> seen(String role) => {for (final id in ids) if (as_(role).allows(id)) id};
     expect(seen('owner'), ids.toSet());
-    expect(seen('manager'), ids.toSet()..removeAll({'staff', 'restoration', 'designs'}));
+    expect(seen('manager'), ids.toSet()..removeAll({'staff', 'restoration', 'designs', 'activity', 'demolition'}));
     expect(seen('sales').intersection({'reports', 'lab', 'materials', 'purchases', 'staff', 'wages', 'expenses', 'profit'}), isEmpty);
     expect(seen('sales'), containsAll(['bill', 'buyers', 'history', 'workforce']));
-    expect(seen('achari'), {'home', 'stock', 'workforce', 'lab', 'wages', 'machines'});
+    expect(seen('achari'), {'home', 'stock', 'timber', 'workforce', 'lab', 'wages', 'machines'});
     expect(seen('worker'), {'home', 'stock', 'workforce', 'lab', 'wages'});
     expect(as_('worker').can('sales:sale:create'), isFalse);
   });
@@ -35,11 +35,12 @@ void main() {
       (bySection[m.section] ??= []).add(m.label);
     }
     expect(bySection[null], ['Home']);
-    expect(bySection['Selling'], ['New Bill', 'Bill History', 'Orders', 'Buyers', 'Letters']);
-    expect(bySection['Stock and buying'], ['Stock', 'Materials', 'Purchases', 'Places']);
+    expect(bySection['Selling'], ['New Bill', 'Till', 'Bill History', 'Orders', 'Buyers', 'Letters']);
+    expect(bySection['Stock and buying'], ['Stock', 'Materials', 'Timber', 'Demolition', 'Purchases', 'Places']);
     expect(bySection['Workshop'], ['3D Lab', 'Restoration', 'Designs', 'Machines and tools']);
-    expect(bySection['People and pay'], ['Attendance', 'Wages', 'Staff']);
+    expect(bySection['People and pay'], ['Attendance', 'Leave', 'Wages', 'Daily labour', 'Statutory pay', 'Staff']);
     expect(bySection['Money'], ['Expenses', 'Profit', 'Budgets', 'Reports']);
+    expect(bySection['Access'], ['Activity']);
   });
 
   test('budgets: owner and manager look, nobody else; the rest of the desktop rules', () {
@@ -182,7 +183,11 @@ void main() {
 
   test('money and dates read like the desktop', () {
     expect(rupees(1234.5), '₹1,234.50');
-    expect(rupees('1000000'), '₹1,000,000.00');
+    expect(rupees(999), '₹999.00');
+    expect(rupees(100000), '₹1,00,000.00');
+    expect(rupees('184600.5'), '₹1,84,600.50');
+    expect(rupees(1284600, dp: 0), '₹12,84,600');
+    expect(rupees(-12345678), '-₹1,23,45,678.00');
     expect(rupees(-5), '-₹5.00');
     expect(rupees(null), '₹0.00');
     expect(rupees(1200, dp: 0), '₹1,200');

@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:printing/printing.dart';
 
 import '../api.dart';
 import '../kit.dart';
@@ -60,22 +59,6 @@ class _BillPageState extends State<BillPage> {
     return ok;
   }
 
-  Future<void> _pdf(String path, String name) async {
-    final api = _s.api;
-    try {
-      final bytes = await api.getBytes(path);
-      if (bytes.length < 4 || String.fromCharCodes(bytes.take(4)) != '%PDF') {
-        if (mounted) snack(context, 'The server sent something that is not a PDF.');
-        return;
-      }
-      await Printing.sharePdf(bytes: bytes, filename: '${name.replaceAll('/', '-')}.pdf');
-    } on ApiException catch (e) {
-      if (e.status != 401 && mounted) snack(context, e.message);
-    } catch (_) {
-      if (mounted) snack(context, 'The PDF could not be opened. Try again.');
-    }
-  }
-
   Future<void> _addPayment(Map sale) async {
     final due = numOf(sale['balance_due']).toDouble();
     final v = await showForm(context, 'Payment for ${sale['invoice_number']}', [
@@ -116,7 +99,7 @@ class _BillPageState extends State<BillPage> {
         context,
         'Credit note $number for ${rupees(note?['refund_amount'])} was made.'
         '${note?['restocked'] == true ? ' The goods are back in stock.' : ''}');
-    if (number != null && _s.can('sales:credit_note:read')) await _pdf('/returns/$number/pdf', '$number');
+    if (number != null && mounted && _s.can('sales:credit_note:read')) await openPdf(context, '/returns/$number/pdf', '$number');
   }
 
   Future<void> _delete(Map sale) async {
@@ -206,13 +189,13 @@ class _BillPageState extends State<BillPage> {
                   title: Text('${r['credit_note_number']}'),
                   subtitle: Text('${showDate(r['created_at'])}  ·  ${methodWord(r['refund_method'])}  ·  ${r['reason']}'),
                   trailing: Text(rupees(r['refund_amount']), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  onTap: s.can('sales:credit_note:read') ? () => _pdf('/returns/${r['credit_note_number']}/pdf', '${r['credit_note_number']}') : null,
+                  onTap: s.can('sales:credit_note:read') ? () => openPdf(context, '/returns/${r['credit_note_number']}/pdf', '${r['credit_note_number']}') : null,
                 ),
               gap(14),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 if (s.can('sales:invoice:read') && sale['invoice_number'] != null)
                   OutlinedButton(
-                      onPressed: () => _pdf('/invoices/${sale['invoice_number']}/pdf', '${sale['invoice_number']}'),
+                      onPressed: () => openPdf(context, '/invoices/${sale['invoice_number']}/pdf', '${sale['invoice_number']}'),
                       child: const Text('Open the bill PDF')),
                 if (!cancelled && due > 0 && s.can('sales:payment:add'))
                   FilledButton(onPressed: () => _addPayment(sale), child: const Text('Add payment')),

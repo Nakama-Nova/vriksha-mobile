@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 
-/// The brown bar with a serif title (and optional sub-line / "← Back") from the design.
+/// The brown header with a serif title (and optional sub-line / "← Back"). Its lower
+/// corners are rounded; [flat] leaves them square where the page carries the header on.
 class BrandAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const BrandAppBar({super.key, required this.title, this.subtitle, this.back = false, this.onMenu});
+  const BrandAppBar({super.key, required this.title, this.subtitle, this.back = false, this.onMenu, this.flat = false});
+  final bool flat;
   final String title;
   final VoidCallback? onMenu;
   final String? subtitle;
@@ -16,7 +18,10 @@ class BrandAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        color: brandBrown,
+        decoration: BoxDecoration(
+          color: brandBrown,
+          borderRadius: flat ? null : const BorderRadius.vertical(bottom: Radius.circular(24)),
+        ),
         padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 12, 20, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
