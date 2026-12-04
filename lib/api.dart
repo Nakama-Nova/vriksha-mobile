@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
 
 import 'notices.dart';
 
@@ -196,9 +197,9 @@ class ApiClient {
     return 'Server error (${r.statusCode})';
   }
 
-  Future<http.Response> _send(Future<http.Response> Function() call) async {
+  Future<http.Response> _send(Future<http.Response> Function() call, [Duration limit = _timeout]) async {
     try {
-      return await call().timeout(_timeout);
+      return await call().timeout(limit);
     } on TimeoutException {
       throw ApiException(0, 'The server did not answer. Check the connection.');
     } on http.ClientException {
@@ -386,6 +387,18 @@ class ApiClient {
     _decode(r.statusCode >= 200 && r.statusCode < 300 ? http.Response('', 200) : r); // an error is thrown as usual
     return r.bodyBytes;
   }
+
+  /// A file posted as a form, with the form's other fields (a demolition picture). A full-size
+  /// photo on a slow line is given longer than other calls.
+  Future<dynamic> postFile(String path, List<int> bytes, String filename, String contentType,
+          Map<String, String> fields) async =>
+      _decode(await _send(() async {
+        final req = http.MultipartRequest('POST', _uri(path))
+          ..headers.addAll({if (token != null) 'Authorization': 'Bearer $token'})
+          ..fields.addAll(fields)
+          ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename, contentType: MediaType.parse(contentType)));
+        return http.Response.fromStream(await _http.send(req));
+      }, const Duration(minutes: 3)));
 
   Future<dynamic> postJson(String path, [Object? body, Map<String, String>? query]) =>
       _body('POST', path, body, query);

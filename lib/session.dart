@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,13 +28,28 @@ class Session {
 
   ApiClient get api => ApiClient(baseUrl, token: token, onUnauthorized: expire);
 
+  /// Who the token says is signed in (its `sub`), or null if it cannot be read.
+  String? get userId {
+    try {
+      final payload = utf8.decode(base64Url.decode(base64Url.normalize(token.split('.')[1])));
+      return (jsonDecode(payload) as Map)['sub']?.toString();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// What the server says this person may do (GET /iam/me, wildcards kept). Null = not known
   /// (an old server, or nothing answered yet): the built-in role table decides.
   List<String>? allowed;
 
+  /// What is granted for single places only (GET /iam/me by_plant_unit), by place id.
+  Map<String, List<String>> byPlace = const {};
+
   /// May this person do [action], e.g. `payroll:payment:create`? Screens ask this, not the
-  /// role name, because a role can be custom and its rights can be edited.
-  bool can(String action) => permits(allowed ?? builtinActions[role] ?? const [], action);
+  /// role name, because a role can be custom and its rights can be edited. With a [place],
+  /// what was granted for that place counts too.
+  bool can(String action, [Object? place]) =>
+      permits([...allowed ?? builtinActions[role] ?? const <String>[], ...?byPlace['$place']], action);
 
   bool canAny(Iterable<String> actions) => actions.any(can);
 
@@ -53,13 +69,17 @@ class Session {
       // Not [api]: a stale token must not use up the one sign-out before the app listens.
       final me = await (client ?? ApiClient(baseUrl, token: token)).getJson('/iam/me').timeout(const Duration(seconds: 5)) as Map;
       allowed = [for (final a in (me['allowed'] as List? ?? const [])) '$a'];
+      byPlace = _places(me['by_plant_unit']);
+      await prefs.setString('byPlace', jsonEncode(byPlace));
       if (me['role'] is String && (me['role'] as String).isNotEmpty) role = me['role'] as String;
       await prefs.setStringList('allowed', allowed!);
       await prefs.setString('role', role);
     } on ApiException catch (e) {
       if (e.status == 404) {
         allowed = null;
+        byPlace = const {};
         await prefs.remove('allowed');
+        await prefs.remove('byPlace');
       }
     } on TimeoutException {
       // keep what was known
@@ -67,8 +87,14 @@ class Session {
   }
 }
 
+Map<String, List<String>> _places(Object? raw) => {
+      if (raw is Map)
+        for (final e in raw.entries) '${e.key}': [for (final a in e.value as List) '$a'],
+    };
+
 const _navActions = <String, List<String>>{
   'bill': ['sales:sale:create'],
+  'till': ['pos:till:open', 'pos:till:manage'],
   'history': ['sales:sale:read'],
   'orders': ['sales:order:read'],
   'buyers': ['sales:customer:read'],
@@ -79,6 +105,8 @@ const _navActions = <String, List<String>>{
   'stock': ['items:item:read'],
   'materials': ['inventory:raw_material:read'],
   'purchases': ['purchases:purchase:create'],
+  'timber': ['timber:lot:read'],
+  'demolition': ['demolition:building:read'],
   'places': ['inventory:stock_location:view'],
   'lab': ['lab:part:read'],
   'restoration': ['restoration:project:access'],
@@ -87,6 +115,9 @@ const _navActions = <String, List<String>>{
   'workforce': ['attendance:record:read_own', 'attendance:record:read_all'],
   'leave': ['leave:request:create', 'leave:request:approve'],
   'wages': ['payroll:records:read_all'],
+  'labour': ['labour:casual:read'],
+  'statutory': ['statutory:payroll:read'],
+  'activity': ['activity:log:read'],
   'staff': ['people:user:create', 'people:user:update'],
   'expenses': ['expenses:expense:write'],
   'profit': ['items:cost:read'],
@@ -104,6 +135,7 @@ class SessionStore {
     if (token == null) return null;
     final s = Session(apiBaseUrl, token, prefs.getString('username') ?? '',
         prefs.getString('role') ?? '', allowed: prefs.getStringList('allowed'));
+    s.byPlace = _places(jsonDecode(prefs.getString('byPlace') ?? '{}'));
     await s.refreshPermissions(prefs: prefs);
     return s;
   }
@@ -114,6 +146,7 @@ class SessionStore {
     await prefs.setString('role', login.role);
     await _secure.write(key: 'token', value: login.token);
     await prefs.remove('allowed'); // never carry the last person's rights over
+    await prefs.remove('byPlace');
     final s = Session(apiBaseUrl, login.token, login.username, login.role);
     await s.refreshPermissions(prefs: prefs);
     return s;
@@ -121,6 +154,8 @@ class SessionStore {
 
   static Future<void> clear() async {
     await _secure.delete(key: 'token');
-    await (await SharedPreferences.getInstance()).remove('allowed');
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('allowed');
+    await prefs.remove('byPlace');
   }
 }

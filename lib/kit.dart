@@ -40,14 +40,15 @@ Future<T?> pushScoped<T>(BuildContext c, Widget screen) {
       builder: (_) => AppScope(session: s.session, onSignOut: s.onSignOut, go: s.go, menu: s.menu, child: screen)));
 }
 
-// ---- numbers and dates (same look as the desktop: ₹1,234.50, 05 Mar 2026) ----
+// ---- numbers and dates (same look as the desktop: ₹1,84,600.50, 05 Mar 2026) ----
 
 num numOf(Object? v) => num.tryParse('${v ?? 0}') ?? 0;
 
 String rupees(Object? v, {int dp = 2}) {
   final n = numOf(v);
   final parts = n.abs().toStringAsFixed(dp).split('.');
-  final grouped = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+  // lakh grouping, as an Indian shop writes it: the last three digits, then pairs
+  final grouped = parts[0].replaceAll(RegExp(r'\B(?=(\d\d)*\d{3}$)'), ',');
   return '${n < 0 ? '-' : ''}₹$grouped${dp > 0 ? '.${parts[1]}' : ''}';
 }
 
@@ -155,7 +156,8 @@ Future<void> openPdf(BuildContext c, String path, String name) async {
 
 /// Brown bar + body; shows "← Back" when the screen was opened from another.
 class Screen extends StatelessWidget {
-  const Screen({super.key, required this.title, this.subtitle, required this.body, this.fab});
+  const Screen({super.key, required this.title, this.subtitle, required this.body, this.fab, this.flat = false});
+  final bool flat; // see BrandAppBar
   final String title;
   final String? subtitle;
   final Widget body;
@@ -167,6 +169,7 @@ class Screen extends StatelessWidget {
         appBar: BrandAppBar(
           title: title,
           subtitle: subtitle,
+          flat: flat,
           back: Navigator.canPop(context),
           onMenu: Navigator.canPop(context) ? null : AppScope.of(context).menu,
         ),
@@ -263,8 +266,9 @@ class Metric extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: lineColor),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0x80E8DCC8)),
+          boxShadow: softShadow,
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
           Text(label, style: const TextStyle(fontSize: 12, color: textMuted)),
@@ -288,7 +292,7 @@ Widget metricGrid(List<Metric> tiles) => GridView.count(
       children: tiles,
     );
 
-/// A tappable outlined row card: title, optional lines, optional trailing widget.
+/// A tappable row card: title, optional lines, optional trailing widget.
 class RowCard extends StatelessWidget {
   const RowCard({super.key, required this.title, this.lines = const [], this.trailing, this.onTap});
   final String title;
@@ -299,7 +303,7 @@ class RowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -390,21 +394,29 @@ class F {
 }
 
 /// A bottom-sheet form. Returns the values by key (blank text = null, money/number
-/// parsed, date as ISO), or null if cancelled. Required fields are checked here.
+/// parsed, date as ISO), or null if cancelled. Required fields are checked here; [check]
+/// may tidy the values, or say what is wrong with them, which keeps the form open.
+/// [preview] is a line worked out from the values as they are typed; [about] sits under the title.
 Future<Map<String, Object?>?> showForm(BuildContext c, String title, List<F> fields,
-        {String ok = 'Save'}) =>
+        {String ok = 'Save',
+        String? about,
+        String? Function(Map<String, Object?> values)? check,
+        String Function(Map<String, Object?> values)? preview}) =>
     showModalBottomSheet<Map<String, Object?>>(
       context: c,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _FormSheet(title: title, fields: fields, ok: ok),
+      builder: (_) => _FormSheet(title: title, about: about, fields: fields, ok: ok, check: check, preview: preview),
     );
 
 class _FormSheet extends StatefulWidget {
-  const _FormSheet({required this.title, required this.fields, required this.ok});
+  const _FormSheet({required this.title, this.about, required this.fields, required this.ok, this.check, this.preview});
   final String title;
+  final String? about;
   final List<F> fields;
   final String ok;
+  final String? Function(Map<String, Object?> values)? check;
+  final String Function(Map<String, Object?> values)? preview;
   @override
   State<_FormSheet> createState() => _FormSheetState();
 }
@@ -440,27 +452,33 @@ class _FormSheetState extends State<_FormSheet> {
     super.dispose();
   }
 
+  /// What the field holds now: blank is null, numbers are parsed.
+  Object? _read(F f) {
+    switch (f.kind) {
+      case K.date || K.optDate || K.choice || K.flag:
+        return _value[f.key];
+      case K.money:
+        return double.tryParse(_text[f.key]!.text.trim());
+      case K.number:
+        final raw = _text[f.key]!.text.trim();
+        return int.tryParse(raw) ?? double.tryParse(raw);
+      default:
+        final s = _text[f.key]!.text.trim();
+        return s.isEmpty ? null : s;
+    }
+  }
+
   void _submit() {
     final out = <String, Object?>{};
     for (final f in widget.fields) {
-      Object? v;
-      switch (f.kind) {
-        case K.date || K.optDate || K.choice || K.flag:
-          v = _value[f.key];
-        case K.money:
-          v = double.tryParse(_text[f.key]!.text.trim());
-        case K.number:
-          final raw = _text[f.key]!.text.trim();
-          v = int.tryParse(raw) ?? double.tryParse(raw);
-        default:
-          final s = _text[f.key]!.text.trim();
-          v = s.isEmpty ? null : s;
-      }
+      final v = _read(f);
       if (f.required && (v == null || (f.kind == K.money && (v as double) <= 0))) {
         return setState(() => _problem = '${f.label}: please fill this in.');
       }
       out[f.key] = v;
     }
+    final problem = widget.check?.call(out);
+    if (problem != null) return setState(() => _problem = problem);
     Navigator.pop(context, out);
   }
 
@@ -489,7 +507,7 @@ class _FormSheetState extends State<_FormSheet> {
             final p = await showDatePicker(
                 context: context,
                 initialDate: set ?? DateTime.now(),
-                firstDate: DateTime(1990),
+                firstDate: DateTime(1900), // dates of birth too
                 lastDate: DateTime(2100));
             if (p != null) setState(() => _value[f.key] = isoDate(p));
           },
@@ -526,6 +544,7 @@ class _FormSheetState extends State<_FormSheet> {
         final numeric = f.kind == K.money || f.kind == K.number;
         return TextField(
           controller: _text[f.key],
+          onChanged: widget.preview == null ? null : (_) => setState(() {}),
           obscureText: f.kind == K.password,
           maxLines: f.kind == K.multiline ? 3 : 1,
           keyboardType: numeric
@@ -546,8 +565,15 @@ class _FormSheetState extends State<_FormSheet> {
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text(widget.title, style: serif(24)),
+            if (widget.about != null) ...[gap(6), hint(widget.about!)],
             gap(12),
             for (final f in widget.fields) ...[_field(f), gap(12)],
+            if (widget.preview != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(widget.preview!({for (final f in widget.fields) f.key: _read(f)}),
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
             if (_problem != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),

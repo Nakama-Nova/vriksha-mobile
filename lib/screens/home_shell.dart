@@ -22,9 +22,24 @@ const _sideText = lineColor;
 /// Alerts is not one of the desktop's screens: every role has it, after the desktop's.
 const _alerts = 'alerts';
 
+/// The floating bar under every screen: Home, the first three of these this person has,
+/// and More (the full menu).
+const _barIcons = <String, IconData>{
+  'home': Icons.home_rounded,
+  'bill': Icons.receipt_long,
+  'orders': Icons.assignment_outlined,
+  'stock': Icons.inventory_2_outlined,
+  'workforce': Icons.event_available,
+  'lab': Icons.view_in_ar,
+  'history': Icons.history,
+  'restoration': Icons.account_balance_outlined,
+  'wages': Icons.payments_outlined,
+  'leave': Icons.event_note,
+};
+
 /// The desktop's window as a phone: the same sidebar (brand header, the same screens in
 /// the same order, shown or hidden by role, Alerts, My password, Sign Out) in a slide-out
-/// menu, with the chosen screen filling the page.
+/// menu, with the chosen screen filling the page and a bar of shortcuts under it.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.session, required this.onSignOut, this.status});
   final Session session;
@@ -229,6 +244,80 @@ class _HomeShellState extends State<HomeShell> {
         ),
       );
 
+  Widget _barTab(IconData icon, String label, bool selected, VoidCallback onTap, {bool dot = false}) => Semantics(
+        button: true,
+        selected: selected,
+        child: Tooltip(
+          message: label,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(26),
+            onTap: onTap,
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              decoration: BoxDecoration(
+                color: selected ? surfaceWarm : null,
+                borderRadius: BorderRadius.circular(26),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Badge(
+                  isLabelVisible: dot,
+                  smallSize: 8,
+                  backgroundColor: brandGold,
+                  child: Icon(icon, color: selected ? brandBrown : textMuted),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: brandBrown)),
+                  ),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      );
+
+  Widget _bottomBar() {
+    final shortcuts = [
+      'home',
+      ..._barIcons.keys.where((id) => id != 'home' && widget.session.allows(id)).take(3),
+    ];
+    final elsewhere = !shortcuts.contains(_id);
+    return SafeArea(
+      top: false,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(32),
+          border: Border.all(color: const Color(0x80E8DCC8)),
+          boxShadow: softShadow,
+        ),
+        child: ListenableBuilder(
+          listenable: _status,
+          builder: (context, _) => Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            for (final id in shortcuts)
+              // only the chosen tab carries its name, so only it may need to shrink
+              Flexible(
+                flex: id == _id ? 1 : 0,
+                child: _barTab(_barIcons[id]!, modules.firstWhere((m) => m.id == id).label, id == _id, () => _go(id)),
+              ),
+            Flexible(
+              flex: elsewhere ? 1 : 0,
+              child: _barTab(Icons.grid_view_rounded, 'More', elsewhere, () => _scaffold.currentState?.openDrawer(),
+                  dot: _status.unread > 0),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Widget _updateBanner() => ListenableBuilder(
         listenable: _status,
         builder: (context, _) {
@@ -272,6 +361,7 @@ class _HomeShellState extends State<HomeShell> {
           child: Scaffold(
             key: _scaffold,
             drawer: _drawer(context),
+            bottomNavigationBar: _bottomBar(),
             body: Column(children: [
               _updateBanner(),
               Expanded(
