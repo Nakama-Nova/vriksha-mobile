@@ -337,7 +337,7 @@ class _LabourScreenState extends State<LabourScreen> {
       F('name', 'Name', initial: w?['name'], required: true),
       F('phone', 'Phone', initial: w?['phone']),
       F('place_id', 'Works at',
-          kind: K.choice, choices: places, initial: places.any((p) => p.$2 == w?['place_id']) ? w?['place_id'] : null, required: true),
+          kind: K.choice, choices: places, initial: places.any((p) => p.$2 == w?['place_id']) ? (w?['place_id']) : null, required: true),
       F('day_rate', 'Rate for a day', kind: K.money, initial: w?['day_rate'], required: true),
       F('pay_cycle', 'Paid', kind: K.choice, choices: _cycles, initial: w?['pay_cycle'] ?? 'daily'),
       F('notes', 'Notes', initial: w?['notes']),
