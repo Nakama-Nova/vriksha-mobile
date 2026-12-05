@@ -27,7 +27,7 @@ class SystemAlerts implements Alerter {
     if (_ready) return;
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('ic_stat_vs'),
       ),
       onDidReceiveNotificationResponse: (r) => onTap?.call(r.payload),
     );

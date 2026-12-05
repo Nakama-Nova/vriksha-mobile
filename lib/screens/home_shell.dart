@@ -191,7 +191,7 @@ class _HomeShellState extends State<HomeShell> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Vriksha Studio', style: serif(26, color: surfaceWarm)),
+                    Text('Vriksha Studios', style: serif(26, color: surfaceWarm)),
                     const SizedBox(height: 2),
                     Text('Staff desk · ${widget.session.username}',
                         style: const TextStyle(fontSize: 12, color: _sideText)),
@@ -227,7 +227,7 @@ class _HomeShellState extends State<HomeShell> {
               Navigator.pop(context);
               changeMyPassword(context);
             }),
-            _footerButton('🌳  About Vriksha Studio', () {
+            _footerButton('🌳  About Vriksha Studios', () {
               Navigator.pop(context);
               Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen()));
             }),
@@ -235,7 +235,7 @@ class _HomeShellState extends State<HomeShell> {
               Navigator.pop(context);
               showLicensePage(
                 context: context,
-                applicationName: 'Vriksha Studio',
+                applicationName: 'Vriksha Studios',
                 applicationLegalese: 'Copyright (c) 2026 Nakama Nova. All rights reserved. Proprietary software.',
               );
             }),
