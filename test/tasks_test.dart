@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:vriksha_capture/api.dart';
 import 'package:vriksha_capture/notices.dart';
+import 'package:vriksha_capture/screens/home_shell.dart';
 import 'package:vriksha_capture/screens/new_task_screen.dart';
 import 'package:vriksha_capture/screens/task_detail_screen.dart';
 import 'package:vriksha_capture/screens/tasks_screen.dart';
@@ -98,6 +99,26 @@ void main() {
       expect(n('tasks', 'abc').payload, 'tasks:abc');
       expect(n('orders', 'abc').payload, 'orders');
       expect(n('tasks', null).payload, 'tasks');
+    });
+  });
+
+  group('in the app', () {
+    test('every built-in role but the accountant has the board', () {
+      for (final r in ['owner', 'manager', 'sales', 'achari', 'artisan', 'worker']) {
+        expect(Session('https://shop.test', 't', 'u', r).allows('tasks'), isTrue, reason: r);
+      }
+      expect(Session('https://shop.test', 't', 'u', 'accountant').allows('tasks'), isFalse);
+    });
+
+    testWidgets('the bar has a Tasks shortcut that opens My tasks', (tester) async {
+      final shop = Shop(cards: [card('1', 'todo')]);
+      await tester.pumpWidget(MaterialApp(
+        theme: brandTheme(),
+        home: HomeShell(session: shop.session, onSignOut: () {}),
+      ));
+      await tester.tap(find.byTooltip('My tasks'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sand the door'), findsOneWidget);
     });
   });
 

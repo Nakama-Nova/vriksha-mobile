@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 2.1.0+20100
 
 environment:
   sdk: ^3.13.7
@@ -35,6 +35,7 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   http: ^1.6.0
+  http_parser: ^4.1.2
   image_picker: ^1.2.4
   shared_preferences: ^2.5.6
   flutter_secure_storage: ^11.2.0
@@ -42,6 +43,9 @@ dependencies:
   workmanager: ^0.10.10
   package_info_plus: ^10.2.2
   url_launcher: ^6.3.3
+  printing: ^5.14.2   # share or print a letter's PDF
+  pdf: ^3.11.0   # the till's X and Z reports are made on the phone
+  geolocator: ^14.0.2   # the phone's GPS position for check-in and check-out
 
 dev_dependencies:
   flutter_test:
@@ -66,6 +70,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/brand/
     - assets/fonts/OFL-CormorantGaramond.txt
     - assets/fonts/OFL-Inter.txt
 

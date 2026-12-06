@@ -1,0 +1,558 @@
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../api.dart';
+import '../kit.dart';
+import '../theme.dart';
+import 'demolition_photos.dart';
+import 'places_screen.dart' show qtyText;
+
+const _write = 'demolition:building:write';
+const _delete = 'demolition:building:delete';
+const _money = 'demolition:money:write';
+
+typedef Choices = List<(String, Object?)>;
+
+// the desktop's lists, in its words
+const clients = <(String, Object?)>[('Government', 'government'), ('Private', 'private')];
+const _directions = <(String, Object?)>[('We pay for the building', 'we_pay'), ('They pay us to clear it', 'they_pay')];
+const statuses = <(String, Object?)>[
+  ('Quoting', 'quoting'), ('Won', 'won'), ('Working', 'working'), ('Cleared', 'cleared'), ('Closed', 'closed'), //
+];
+const _purposes = <(String, Object?)>[
+  ('Contract price or fee', 'price'), ('Deposit (EMD)', 'deposit'), ('Deposit returned', 'deposit_refund'), //
+];
+const _methods = <(String, Object?)>[('Cash', 'cash'), ('UPI', 'upi'), ('Bank', 'bank'), ('Cheque', 'cheque')];
+const _costKinds = <(String, Object?)>[
+  ('Lorry load', 'load'), ('Machine', 'machine'), ('Permit', 'permit'), ('Fuel', 'fuel'), ('Food', 'food'), ('Other', 'other'), //
+];
+const _kinds = <(String, Object?)>[
+  ('Simhadwaram', 'simhadwaram'), ('Door', 'door'), ('Window', 'window'), ('Beam', 'beam'), ('Log', 'log'), ('Plank', 'plank'),
+  ('Carved work', 'carved'), ('Iron scrap', 'iron'), ('Wood scrap', 'wood_scrap'), ('Brick or stone', 'brick'), ('Other', 'other'),
+];
+const _woods = <(String, Object?)>[
+  ('Not wood / not known', null), ('Burma teak', 'burma_teak'), ('Balharshah teak', 'balharshah_teak'),
+  ('Country teak', 'country_teak'), ('Other wood', 'other'),
+];
+const _units = <(String, Object?)>[('Pieces', 'pc'), ('Cubic feet', 'cft'), ('Kg', 'kg'), ('Tonnes', 'ton'), ('Loads', 'load')];
+const _states = <(String, Object?)>[
+  ('At the site', 'at_site'), ('In the yard', 'in_yard'), ('Sold', 'sold'), ('Used by us', 'used'), ('Written off', 'written_off'), //
+];
+const _shownStates = <(String, Object?)>[..._states, ('In the timber depot', 'in_depot')]; // reached only by moving it there
+const _unsold = ['at_site', 'in_yard'];
+const _wooden = ['log', 'beam', 'plank'];
+const saleBases = <(String, Object?)>[('—', null), ('By weight (weighbridge)', 'weight'), ('By the load', 'load'), ('By the piece', 'piece')];
+
+String word(Choices choices, Object? value) {
+  for (final c in choices) {
+    if (c.$2 == value) return c.$1;
+  }
+  return '${value ?? ''}';
+}
+
+/// What an item fetched, with its bill and, for a weighbridge sale, the weight and slip.
+String soldText(Map x) {
+  if (x['sold_amount'] == null) return '';
+  var text = '${rupees(x['sold_amount'])} (${x['sale_reference']})';
+  if (x['weight_kg'] != null) {
+    text += ', ${qtyText(x['weight_kg'])} kg${x['weigh_slip'] == null ? '' : ' slip ${x['weigh_slip']}'}';
+  }
+  return text;
+}
+
+String _foundName(Map x) => '${x['wood'] == null ? '' : '${word(_woods, x['wood'])} '}${word(_kinds, x['kind'])}';
+
+/// The building's statement in a few lines: money, costs, what came out and the result.
+String summary(Map s) {
+  final m = s['money'] as Map, spent = s['spent'] as Map;
+  final wePay = m['direction'] == 'we_pay';
+  var money = 'Agreed (${wePay ? 'we pay' : 'they pay us'}) ${rupees(m['agreed'])}, ${wePay ? 'paid' : 'received'} '
+      '${rupees(m['paid'])} in ${m['payments']} payment(s), still due ${rupees(m['balance'])}.';
+  if (numOf(m['deposit_held']) != 0) money += ' Deposit to get back: ${rupees(m['deposit_held'])}.';
+  final byKind = spent['by_kind'] as Map;
+  final parts = [
+    if (numOf(spent['labour']) != 0) 'coolies ${rupees(spent['labour'])} (${qtyText(spent['labour_days'])} days)',
+    for (final k in byKind.keys.map((k) => '$k').toList()..sort()) '${word(_costKinds, k).toLowerCase()} ${rupees(byKind[k])}',
+  ];
+  final got = [
+    for (final g in (s['got'] as List).cast<Map>())
+      '${g['wood'] == null ? '' : '${word(_woods, g['wood'])} '}${word(_kinds, g['kind']).toLowerCase()} ${qtyText(g['quantity'])} ${g['unit']}',
+  ].join(', ');
+  return [
+    money,
+    'Spent ${rupees(spent['total'])}${parts.isEmpty ? '' : ': ${parts.join(', ')}'}.',
+    'Got: ${got.isEmpty ? 'nothing listed yet' : got}.',
+    'Sold ${rupees(s['sold'])}${numOf(s['sold_tax']) != 0 ? ' (+ tax ${rupees(s['sold_tax'])})' : ''}, '
+        'still unsold about ${rupees(s['yard_estimate'])}.',
+    'Result so far: ${rupees(s['cash_result'])} in money, ${rupees(s['result_with_yard'])} counting what is unsold (an estimate).',
+  ].join('\n');
+}
+
+// ---- forms (the desktop's fields) -------------------------------------------
+
+F _choice(Map v, String key, String label, Choices choices, {bool required = false}) => F(key, label,
+    kind: K.choice,
+    choices: choices,
+    required: required,
+    initial: choices.any((c) => c.$2 == v[key]) ? v[key] : (choices.isEmpty ? null : choices.first.$2));
+
+Choices _named(List<Map> rows) => [for (final r in rows) ('${r['name']}', r['id'])];
+
+List<F> buildingFields(List<Map> places, [Map v = const {}]) => [
+      F('name', 'Building', initial: v['name'], required: true),
+      _choice(v, 'client_kind', 'Contract with', clients),
+      F('client_name', 'Owner or department', initial: v['client_name']),
+      F('contact', 'Phone', initial: v['contact']),
+      F('address', 'Address', initial: v['address']),
+      F('about', 'About the building', kind: K.multiline, initial: v['about']),
+      F('order_no', 'Tender or work order no.', initial: v['order_no']),
+      F('agreement_date', 'Agreed on', kind: K.optDate, initial: v['agreement_date']),
+      F('deadline', 'To be cleared by', kind: K.optDate, initial: v['deadline']),
+      _choice(v, 'direction', 'Who pays', _directions),
+      F('agreed_amount', 'Agreed amount', kind: K.money, initial: v['agreed_amount']),
+      _choice(v, 'status', 'Status', statuses),
+      _choice(v, 'place_id', 'Managed from', _named(places), required: true),
+      F('tax_note', 'Tax (what the accountant said)', initial: v['tax_note']),
+      F('notes', 'Notes', initial: v['notes']),
+    ];
+
+List<F> _dueFields() => const [
+      F('due_date', 'Due on', kind: K.date),
+      F('amount', 'Amount', kind: K.money, required: true),
+      F('note', 'Note'),
+    ];
+
+List<F> _paymentFields() => [
+      const F('paid_on', 'Date', kind: K.date),
+      const F('amount', 'Amount', kind: K.money, required: true),
+      _choice(const {}, 'purpose', 'For', _purposes),
+      _choice(const {}, 'method', 'By', _methods),
+      const F('reference', 'Reference'),
+    ];
+
+List<F> _costFields() => [
+      const F('spent_on', 'Date', kind: K.date),
+      _choice(const {}, 'kind', 'For', _costKinds),
+      const F('amount', 'Amount', kind: K.money, required: true),
+      const F('payee', 'Paid to'),
+      _choice(const {}, 'method', 'By', _methods),
+      const F('vehicle_no', 'Vehicle no. (a load)'),
+      const F('trips', 'Trips'),
+      const F('note', 'Note'),
+    ];
+
+List<F> _foundFields([Map v = const {}]) => [
+      _choice(v, 'kind', 'What', _kinds),
+      _choice(v, 'wood', 'Wood', _woods),
+      F('description', 'Description', initial: v['description']),
+      F('quantity', 'Quantity', kind: K.number, required: true, initial: v['quantity'] == null ? null : qtyText(v['quantity'])),
+      _choice(v, 'unit', 'Measured in', _units),
+      F('estimated_value', 'Worth about', kind: K.money, initial: v['estimated_value']),
+      _choice(v, 'state', 'Now', _states),
+      F('sold_on', 'If sold: date', kind: K.optDate, initial: v['sold_on']),
+      F('sold_amount', 'If sold: amount before tax', kind: K.money, initial: v['sold_amount']),
+      F('sold_tax', 'If sold: tax', kind: K.money, initial: v['sold_tax']),
+      F('buyer', 'If sold: buyer', initial: v['buyer']),
+      F('sale_reference', 'If sold: bill or receipt no.', initial: v['sale_reference']),
+      _choice(v, 'sale_basis', 'If sold: how', saleBases),
+      F('weight_kg', 'If sold by weight: kg', kind: K.number, initial: v['weight_kg'] == null ? null : qtyText(v['weight_kg'])),
+      F('weigh_slip', 'If sold by weight: weighbridge slip no.', initial: v['weigh_slip']),
+    ];
+
+List<F> _depotFields(List<Map> species, List<Map> grades, List<Map> places, Map v) => [
+      _choice(v, 'species_id', 'Wood (species)', _named(species), required: true),
+      _choice(v, 'grade_id', 'Grade', [('Not graded', null), ..._named(grades)]),
+      _choice(v, 'form', 'Form', const [('Sawn timber', 'sawn'), ('Log', 'log')]),
+      F('pieces', 'Pieces', kind: K.number, required: true, initial: v['pieces']),
+      const F('length_ft', 'Length of one, feet', kind: K.number, required: true),
+      const F('width_in', 'Sawn: width, inches', kind: K.number),
+      const F('thickness_in', 'Sawn: thickness, inches', kind: K.number),
+      const F('girth_in', 'Log: girth, inches', kind: K.number),
+      _choice(v, 'place_id', 'Depot', _named(places), required: true),
+      const F('bay', 'Stack or rack'),
+    ];
+
+const _decimals = {
+  'agreed_amount': 2, 'amount': 2, 'estimated_value': 2, 'sold_amount': 2, 'sold_tax': 2, //
+  'quantity': 3, 'weight_kg': 3, 'length_ft': 2, 'width_in': 2, 'thickness_in': 2, 'girth_in': 2,
+};
+
+/// Turn a form's answers into what the server takes (in place), or say what is wrong.
+/// [what] is "building", "dues", "payments", "costs", "recovered" or "depot". As on the
+/// desktop, a zero left in a number means none.
+String? tidy(String what, Map<String, Object?> d) {
+  for (final e in _decimals.entries) {
+    if (!d.containsKey(e.key)) continue;
+    final n = numOf(d[e.key]);
+    d[e.key] = n > 0 ? n.toStringAsFixed(e.value) : null;
+  }
+  switch (what) {
+    case 'building':
+      d['agreed_amount'] ??= '0';
+    case 'costs':
+      final trips = d['trips'];
+      if (trips != null) {
+        final n = int.tryParse('$trips');
+        if (n == null || n < 1 || n > 1000) return 'Trips is a whole number.';
+        d['trips'] = n;
+      }
+    case 'recovered':
+      if (d['quantity'] == null) return 'Fill in: Quantity.';
+      d['estimated_value'] ??= '0';
+      if (d['state'] != 'sold') {
+        for (final k in ['sold_on', 'sold_amount', 'sold_tax', 'buyer', 'sale_reference', 'sale_basis', 'weight_kg', 'weigh_slip']) {
+          d[k] = null;
+        }
+      } else if (d['sold_on'] == null || d['sold_amount'] == null || d['sale_reference'] == null) {
+        return 'A sale needs its date, amount and bill or receipt number.';
+      } else if (d['sale_basis'] == 'weight' && d['weight_kg'] == null) {
+        return 'Sold by weight: enter the kg from the weighbridge slip.';
+      }
+    case 'depot':
+      final pieces = numOf(d['pieces']);
+      if (pieces <= 0) return 'Fill in: Pieces.';
+      if (pieces != pieces.truncate()) return 'Pieces is a whole number.';
+      d['pieces'] = pieces.toInt();
+      if (d['length_ft'] == null) return 'Fill in: Length of one, feet.';
+      if (d['form'] == 'sawn') {
+        if (d['width_in'] == null || d['thickness_in'] == null) return 'Sawn timber needs its width and thickness.';
+        d['girth_in'] = null;
+      } else {
+        if (d['girth_in'] == null) return 'A log needs its girth.';
+        d['width_in'] = d['thickness_in'] = null;
+      }
+  }
+  return null;
+}
+
+Future<List<Map>> _active(ApiClient api, String path) async =>
+    [for (final r in (await api.getJson(path) as List).cast<Map>()) if (r['is_active'] != false) r];
+
+Widget _spaced(Widget child) => Padding(padding: const EdgeInsets.only(bottom: 8), child: child);
+
+// ---- the buildings ----------------------------------------------------------
+
+/// Demolition contracts: one old building is one contract. The desktop's Demolition screen.
+/// Coolies are marked on Daily labour with the building chosen there.
+class DemolitionScreen extends StatefulWidget {
+  const DemolitionScreen({super.key});
+  @override
+  State<DemolitionScreen> createState() => _DemolitionScreenState();
+}
+
+class _DemolitionScreenState extends State<DemolitionScreen> {
+  int _gen = 0;
+
+  Future<void> _add() async {
+    final s = AppScope.of(context).session;
+    final api = s.api;
+    var places = <Map>[];
+    if (!await guard(context, () async {
+          places = [for (final p in await _active(api, '/plant-units/')) if (s.can(_write, p['id'])) p];
+        }) ||
+        !mounted) {
+      return;
+    }
+    final v = await showForm(context, 'Add building', buildingFields(places), check: (v) => tidy('building', v));
+    if (v == null || !mounted) return;
+    if (await guard(context, () async => await api.postJson('/demolition/buildings', v), done: 'Saved') && mounted) {
+      setState(() => _gen++);
+    }
+  }
+
+  Future<void> _open(Map b) async {
+    await pushScoped(context, BuildingScreen(id: '${b['id']}'));
+    if (mounted) setState(() => _gen++); // it may have been changed or deleted there
+  }
+
+  @override
+  Widget build(BuildContext context) => Screen(
+        title: 'Demolition',
+        fab: AppScope.of(context).session.can(_write) ? addFab('Add building', _add) : null,
+        body: Loader<List>(
+          key: ValueKey(_gen),
+          load: (api) async => await api.getJson('/demolition/buildings') as List,
+          builder: (c, rows, reload) => ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
+            if (rows.isEmpty) hint('No buildings yet.'),
+            for (final b in rows.cast<Map>())
+              _spaced(RowCard(
+                title: '${b['code']}  ${b['name']}',
+                lines: ['${word(clients, b['client_kind'])} · ${word(statuses, b['status'])}'],
+                trailing: const Icon(Icons.chevron_right, color: textMuted),
+                onTap: () => _open(b),
+              )),
+          ]),
+        ),
+      );
+}
+
+// ---- one building -----------------------------------------------------------
+
+const _tabs = ['Money', 'Costs', 'What came out', 'Pictures'];
+
+/// One building: its statement, then money, costs, what came out and pictures.
+class BuildingScreen extends StatefulWidget {
+  const BuildingScreen({super.key, required this.id});
+  final String id;
+  @override
+  State<BuildingScreen> createState() => _BuildingScreenState();
+}
+
+class _BuildingScreenState extends State<BuildingScreen> {
+  int _tab = 0;
+  bool _sending = false; // pictures on their way
+
+  String get _base => '/demolition/buildings/${widget.id}';
+
+  bool _may(String action, Map b) => AppScope.of(context).session.can(action, b['place_id']);
+
+  Future<void> _save(Future<void> Function(ApiClient api) call, Future<void> Function() reload) async {
+    final api = AppScope.of(context).session.api;
+    if (await guard(context, () => call(api), done: 'Saved') && mounted) await reload();
+  }
+
+  /// [what] is "dues", "payments", "costs" or "recovered".
+  Future<void> _add(String what, String title, List<F> fields, Future<void> Function() reload) async {
+    final v = await showForm(context, title, fields, check: (v) => tidy(what, v));
+    if (v != null && mounted) await _save((api) => api.postJson('$_base/$what', v), reload);
+  }
+
+  Future<void> _edit(Map b, Future<void> Function() reload) async {
+    final s = AppScope.of(context).session;
+    final api = s.api;
+    var places = <Map>[];
+    if (!await guard(context, () async {
+          places = [for (final p in await _active(api, '/plant-units/')) if (s.can(_write, p['id'])) p];
+        }) ||
+        !mounted) {
+      return;
+    }
+    final v = await showForm(context, 'Edit building', buildingFields(places, b), check: (v) => tidy('building', v));
+    if (v != null && mounted) await _save((api) => api.putJson(_base, v), reload);
+  }
+
+  Future<void> _remove(Map b) async {
+    if (!await confirm(context, 'Delete building',
+            'Delete ${b['code']} ${b['name']}? Only one with nothing recorded on it can be deleted.', ok: 'Delete') ||
+        !mounted) {
+      return;
+    }
+    final api = AppScope.of(context).session.api;
+    if (await guard(context, () async => await api.deleteJson(_base), done: 'Deleted') && mounted) Navigator.pop(context);
+  }
+
+  /// [what] is "payments" or "costs". The line stays on record, marked undone.
+  Future<void> _undo(String what, Map row, Future<void> Function() reload) async {
+    final v = await showForm(context, 'Why undo ${rupees(row['amount'])}? (kept on record)', const [F('reason', 'Why', required: true)],
+        ok: 'Undo', check: (v) => '${v['reason']}'.length < 3 ? 'Say why, in a few words.' : null);
+    if (v != null && mounted) await _save((api) => api.postJson('/demolition/$what/${row['id']}/void', v), reload);
+  }
+
+  Future<void> _editFound(Map x, Future<void> Function() reload) async {
+    final v = await showForm(context, 'What came out', _foundFields(x), check: (v) => tidy('recovered', v));
+    if (v != null && mounted) await _save((api) => api.putJson('/demolition/recovered/${x['id']}', v), reload);
+  }
+
+  /// Receive recovered wood into the timber depot; it is a timber lot from then on.
+  Future<void> _toDepot(Map b, Map x, Future<void> Function() reload) async {
+    final s = AppScope.of(context).session;
+    final api = s.api;
+    var species = <Map>[], grades = <Map>[], places = <Map>[];
+    if (!await guard(context, () async {
+          species = await _active(api, '/timber/species');
+          grades = await _active(api, '/timber/grades');
+          places = [for (final p in await _active(api, '/plant-units/')) if (s.can(_write, p['id'])) p];
+        }) ||
+        !mounted) {
+      return;
+    }
+    if (species.isEmpty) return snack(context, 'Add the kinds of wood in Timber depot first.');
+    final here = b['place_id'];
+    final v = await showForm(
+        context,
+        'To timber depot',
+        _depotFields(species, grades, [...places.where((p) => p['id'] == here), ...places.where((p) => p['id'] != here)], {
+          'form': x['kind'] == 'log' ? 'log' : 'sawn',
+          'pieces': x['unit'] == 'pc' ? qtyText(x['quantity']) : 1,
+        }),
+        check: (v) => tidy('depot', v));
+    if (v == null || !mounted) return;
+    Map? lot;
+    if (await guard(context, () async => lot = await api.postJson('/demolition/recovered/${x['id']}/to-timber', v) as Map) && mounted) {
+      snack(context, 'Now in the depot as lot ${lot!['lot_code']}, ${qtyText(lot!['cft'])} cft');
+      await reload();
+    }
+  }
+
+  Future<void> _addPictures(Future<void> Function() reload) async {
+    final api = AppScope.of(context).session.api;
+    final files = await ImagePicker().pickMultiImage();
+    if (files.isEmpty || !mounted) return;
+    final about = await showForm(context, '${files.length} picture(s)', const [
+      F('stage', 'These pictures show', kind: K.choice, choices: stages, initial: 'during'),
+      F('caption', 'What they show'),
+    ], ok: 'Add');
+    if (about == null || !mounted) return;
+    setState(() => _sending = true);
+    final refused = await sendPictures(api, widget.id, files, about);
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (refused.isEmpty) {
+      snack(context, 'Pictures added');
+    } else {
+      await infoSheet(context, 'Pictures', [Text('Not added:\n${refused.take(10).join('\n')}')]);
+    }
+    if (mounted) await reload();
+  }
+
+  /// A payment or cost line; once undone it says why, and cannot be undone again.
+  Widget _moneyRow(String title, List<String> lines, Map x, bool may, VoidCallback undo) => _spaced(RowCard(
+        title: title,
+        lines: [...lines, if (x['voided_at'] != null) 'Undone: ${x['void_reason']}'],
+        trailing: x['voided_at'] == null && may ? TextButton(onPressed: undo, child: const Text('Undo')) : null,
+      ));
+
+  List<Widget> _moneyTab(Map b, Map s, Future<void> Function() reload) {
+    final may = _may(_money, b);
+    final dues = (s['dues'] as List).cast<Map>(), payments = (s['payments'] as List).cast<Map>();
+    return [
+      if (may)
+        Wrap(spacing: 10, runSpacing: 8, children: [
+          FilledButton(onPressed: () => _add('payments', 'Payment', _paymentFields(), reload), child: const Text('Add payment')),
+          OutlinedButton(onPressed: () => _add('dues', 'Instalment', _dueFields(), reload), child: const Text('Add instalment')),
+        ]),
+      heading('Instalments expected'),
+      if (dues.isEmpty) hint('None.'),
+      for (final x in dues)
+        _spaced(RowCard(title: rupees(x['amount']), lines: ['Due on ${showDate(x['due_date'])}', '${x['note'] ?? ''}'])),
+      heading('Payments'),
+      if (payments.isEmpty) hint('None.'),
+      for (final x in payments)
+        _moneyRow(
+            rupees(x['amount']),
+            ['${showDate(x['paid_on'])} · ${word(_purposes, x['purpose'])} · ${word(_methods, x['method'])}', '${x['reference'] ?? ''}'],
+            x,
+            may,
+            () => _undo('payments', x, reload)),
+    ];
+  }
+
+  List<Widget> _costTab(Map b, Map s, Future<void> Function() reload) {
+    final may = _may(_write, b);
+    final costs = (s['costs'] as List).cast<Map>();
+    return [
+      if (may)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton(onPressed: () => _add('costs', 'Cost', _costFields(), reload), child: const Text('Add cost')),
+        ),
+      gap(),
+      if (costs.isEmpty) hint('No costs yet.'),
+      for (final x in costs)
+        _moneyRow(
+            '${word(_costKinds, x['kind'])}  ·  ${rupees(x['amount'])}',
+            [
+              [showDate(x['spent_on']), x['payee']].where((v) => v != null).join(' · '),
+              [x['vehicle_no'], if (x['trips'] != null) '${x['trips']} trip(s)', x['note']].where((v) => v != null).join(' · '),
+            ],
+            x,
+            may,
+            () => _undo('costs', x, reload)),
+    ];
+  }
+
+  List<Widget> _foundTab(Map b, Map s, Future<void> Function() reload) {
+    final may = _may(_write, b);
+    final found = (s['recovered'] as List).cast<Map>();
+    return [
+      if (may)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton(
+              onPressed: () => _add('recovered', 'What came out', _foundFields(), reload), child: const Text('Add what came out')),
+        ),
+      gap(),
+      if (found.isEmpty) hint('Nothing listed yet.'),
+      for (final x in found) _foundRow(b, x, may, reload),
+    ];
+  }
+
+  Widget _foundRow(Map b, Map x, bool may, Future<void> Function() reload) {
+    final open = may && x['state'] != 'in_depot'; // in the depot it is a timber lot: changed and sold there
+    final toDepot = _unsold.contains(x['state']) && (_wooden.contains(x['kind']) || x['wood'] != null);
+    final sold = soldText(x);
+    return _spaced(RowCard(
+      title: _foundName(x),
+      lines: [
+        '${x['description'] ?? ''}',
+        '${qtyText(x['quantity'])} ${x['unit']} · worth about ${rupees(x['estimated_value'])} · ${word(_shownStates, x['state'])}',
+        if (sold.isNotEmpty) 'Sold for $sold',
+      ],
+      trailing: open ? const Icon(Icons.more_vert, color: textMuted) : null,
+      onTap: !open
+          ? null
+          : () => actionSheet(context, _foundName(x), [
+                ('Edit / sell', () => _editFound(x, reload)),
+                if (toDepot) ('To timber depot', () => _toDepot(b, x, reload)),
+              ]),
+    ));
+  }
+
+  List<Widget> _head(Map s, Future<void> Function() reload) {
+    final b = s['building'] as Map;
+    final who = [b['client_name'], b['address'], b['order_no']].where((v) => v != null && v != '').join(' · ');
+    return [
+      Text('${b['code']}  ${b['name']}', style: serif(24)),
+      if (who.isNotEmpty) hint(who),
+      gap(),
+      Wrap(spacing: 10, runSpacing: 8, children: [
+        if (b['latitude'] != null)
+          OutlinedButton(onPressed: () => openMap(context, b['latitude'], b['longitude']), child: const Text('Open on map')),
+        if (_may(_write, b)) OutlinedButton(onPressed: () => _edit(b, reload), child: const Text('Edit')),
+        if (_may(_delete, b)) OutlinedButton(onPressed: () => _remove(b), child: const Text('Delete')),
+      ]),
+      gap(),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: SelectableText([
+            if (b['about'] != null) '${b['about']}\n',
+            summary(s),
+            if (b['tax_note'] != null) 'Tax: ${b['tax_note']}',
+          ].join('\n')),
+        ),
+      ),
+      gap(),
+      Wrap(spacing: 8, children: [
+        for (var i = 0; i < _tabs.length; i++)
+          ChoiceChip(label: Text(_tabs[i]), selected: _tab == i, onSelected: (_) => setState(() => _tab = i)),
+      ]),
+      gap(),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) => Screen(
+        title: 'Demolition',
+        body: Loader<Map>(
+          load: (api) async => await api.getJson('$_base/statement') as Map,
+          builder: (c, s, reload) {
+            final b = s['building'] as Map;
+            return CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                sliver: SliverList.list(children: [
+                  ..._head(s, reload),
+                  if (_tab == 0) ..._moneyTab(b, s, reload),
+                  if (_tab == 1) ..._costTab(b, s, reload),
+                  if (_tab == 2) ..._foundTab(b, s, reload),
+                ]),
+              ),
+              if (_tab == 3)
+                ...pictureSlivers(c, (s['photos'] as List? ?? const []).cast<Map>(),
+                    mayWrite: _may(_write, b), sending: _sending, add: () => _addPictures(reload), changed: reload),
+            ]);
+          },
+        ),
+      );
+}

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../kit.dart';
 import '../session.dart';
 import '../tasks.dart';
 import '../theme.dart';
@@ -122,7 +123,10 @@ class _TasksScreenState extends State<TasksScreen> {
     final hasTeam = _team.isNotEmpty;
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: BrandAppBar(title: _showTeam && hasTeam ? 'My team' : 'My tasks'),
+      appBar: BrandAppBar(
+        title: _showTeam && hasTeam ? 'My team' : 'My tasks',
+        onMenu: context.dependOnInheritedWidgetOfExactType<AppScope>()?.menu,
+      ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: brandBrown,
         foregroundColor: Colors.white,
@@ -181,7 +185,7 @@ class TaskBoardViewState extends State<TaskBoardView> {
     try {
       final api = widget.session.api;
       var person = widget.person;
-      if (widget.mine) person = _myId ??= await api.myId();
+      if (widget.mine) person = _myId ??= widget.session.userId ?? await api.myId();
       final board = await api.taskBoard(person: person);
       if (!mounted) return;
       setState(() {

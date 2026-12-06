@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 
 import 'theme.dart';
 
-/// The brown bar with a serif title (and optional sub-line / "← Back") from the design.
+/// The brown header with a serif title (and optional sub-line / "← Back"). Its lower
+/// corners are rounded; [flat] leaves them square where the page carries the header on.
 class BrandAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const BrandAppBar({super.key, required this.title, this.subtitle, this.back = false});
+  const BrandAppBar({super.key, required this.title, this.subtitle, this.back = false, this.onMenu, this.flat = false});
+  final bool flat;
   final String title;
+  final VoidCallback? onMenu;
   final String? subtitle;
   final bool back;
 
@@ -15,7 +18,10 @@ class BrandAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        color: brandBrown,
+        decoration: BoxDecoration(
+          color: brandBrown,
+          borderRadius: flat ? null : const BorderRadius.vertical(bottom: Radius.circular(24)),
+        ),
         padding: EdgeInsets.fromLTRB(20, MediaQuery.paddingOf(context).top + 12, 20, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -29,7 +35,17 @@ class BrandAppBar extends StatelessWidget implements PreferredSizeWidget {
                   child: Text('←  Back', style: TextStyle(fontSize: 13, color: lineColor)),
                 ),
               ),
-            Text(title, style: serif(26, color: surfaceWarm)),
+            Row(children: [
+              if (onMenu != null)
+                InkWell(
+                  onTap: onMenu,
+                  child: const Padding(
+                    padding: EdgeInsets.only(right: 12),
+                    child: Icon(Icons.menu, color: surfaceWarm),
+                  ),
+                ),
+              Expanded(child: Text(title, style: serif(26, color: surfaceWarm))),
+            ]),
             if (subtitle != null)
               Text(subtitle!, style: const TextStyle(fontSize: 13, color: lineColor)),
           ],
