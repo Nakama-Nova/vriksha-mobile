@@ -22,8 +22,11 @@ class Notice {
   final String title;
   final String body;
   final String createdAt; // ISO, UTC
-  final String screen; // orders | stock | restoration
+  final String screen; // orders | stock | restoration | tasks
   final String? targetId;
+
+  /// What a tapped system notification carries: the screen, and for a task its id too.
+  String get payload => screen == 'tasks' && targetId != null ? 'tasks:$targetId' : screen;
 
   factory Notice.fromJson(Map<String, dynamic> j) => Notice(
         id: j['id'] as String,

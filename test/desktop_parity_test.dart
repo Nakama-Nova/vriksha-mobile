@@ -24,8 +24,8 @@ void main() {
     expect(seen('manager'), ids.toSet()..removeAll({'staff', 'restoration', 'designs', 'activity', 'demolition'}));
     expect(seen('sales').intersection({'reports', 'lab', 'materials', 'purchases', 'staff', 'wages', 'expenses', 'profit'}), isEmpty);
     expect(seen('sales'), containsAll(['bill', 'buyers', 'history', 'workforce']));
-    expect(seen('achari'), {'home', 'stock', 'timber', 'workforce', 'lab', 'wages', 'machines'});
-    expect(seen('worker'), {'home', 'stock', 'workforce', 'lab', 'wages'});
+    expect(seen('achari'), {'home', 'tasks', 'stock', 'timber', 'workforce', 'lab', 'wages', 'machines'});
+    expect(seen('worker'), {'home', 'tasks', 'stock', 'workforce', 'lab', 'wages'});
     expect(as_('worker').can('sales:sale:create'), isFalse);
   });
 
@@ -34,7 +34,7 @@ void main() {
     for (final m in modules) {
       (bySection[m.section] ??= []).add(m.label);
     }
-    expect(bySection[null], ['Home']);
+    expect(bySection[null], ['Home', 'My tasks']); // the task board is the phone's own, like Alerts
     expect(bySection['Selling'], ['New Bill', 'Till', 'Bill History', 'Orders', 'Buyers', 'Letters']);
     expect(bySection['Stock and buying'], ['Stock', 'Materials', 'Timber', 'Demolition', 'Purchases', 'Places']);
     expect(bySection['Workshop'], ['3D Lab', 'Restoration', 'Designs', 'Machines and tools']);

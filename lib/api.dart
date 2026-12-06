@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart' show MediaType;
 
 import 'notices.dart';
+import 'tasks.dart';
 
 /// A server answer that was not a success. [message] is safe to show to the user.
 class ApiException implements Exception {
@@ -243,6 +244,74 @@ class ApiClient {
   Future<String> appDownloadUrl(String version) async {
     final r = await _send(() => _http.get(_uri('/app/updates/mobile/download/$version'), headers: _headers));
     return (_decode(r) as Map<String, dynamic>)['url'] as String;
+  }
+
+  /// My own id (the board is asked for "my" cards by person).
+  Future<String> myId() async {
+    final r = await _send(() => _http.get(_uri('/auth/me'), headers: _headers));
+    return (_decode(r) as Map<String, dynamic>)['id'] as String;
+  }
+
+  /// The task board: [person] is one person's cards, [team] a person and everyone under them.
+  Future<TaskBoard> taskBoard({String? person, String? team}) async {
+    final r = await _send(() => _http.get(
+          _uri('/tasks/board', {'person': ?person, 'team': ?team}),
+          headers: _headers,
+        ));
+    return TaskBoard.fromJson(_decode(r) as Map<String, dynamic>);
+  }
+
+  /// One row for each person under me; empty when nobody reports to me.
+  Future<List<PersonLoad>> taskSummary() async {
+    final r = await _send(() => _http.get(_uri('/tasks/summary'), headers: _headers));
+    return (_decode(r) as List).cast<Map<String, dynamic>>().map(PersonLoad.fromJson).toList();
+  }
+
+  Future<TaskDetail> taskDetail(String id) async {
+    final r = await _send(() => _http.get(_uri('/tasks/$id'), headers: _headers));
+    return TaskDetail.fromJson(_decode(r) as Map<String, dynamic>);
+  }
+
+  /// A new task. [assigneeId] null with [backlog] false means "for me" (the id is left out).
+  Future<void> createTask({
+    required String title,
+    String? description,
+    String? assigneeId,
+    bool backlog = false,
+    String priority = 'normal',
+    String? dueDate,
+  }) async {
+    final r = await _send(() => _http.post(
+          _uri('/tasks'),
+          headers: _headers,
+          body: jsonEncode({
+            'title': title,
+            if (description != null && description.isNotEmpty) 'description': description,
+            if (backlog) 'assignee_id': null else 'assignee_id': ?assigneeId,
+            'priority': priority,
+            'due_date': ?dueDate,
+          }),
+        ));
+    _decode(r);
+  }
+
+  /// Move a card to another column. Moving to `blocked` needs a [blockedReason].
+  Future<void> moveTask(String id, String status, {String? blockedReason}) async {
+    final r = await _send(() => _http.patch(
+          _uri('/tasks/$id'),
+          headers: _headers,
+          body: jsonEncode({'status': status, 'blocked_reason': ?blockedReason}),
+        ));
+    _decode(r);
+  }
+
+  Future<void> commentOnTask(String id, String note) async {
+    final r = await _send(() => _http.post(
+          _uri('/tasks/$id/comments'),
+          headers: _headers,
+          body: jsonEncode({'note': note}),
+        ));
+    _decode(r);
   }
 
   Future<List<ScanJob>> scans() async {

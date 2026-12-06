@@ -68,7 +68,7 @@ class SystemAlerts implements Alerter {
         title: n.title,
         body: n.body,
         notificationDetails: _details,
-        payload: n.screen,
+        payload: n.payload,
       );
     }
   }

@@ -11,6 +11,7 @@ import '../shop_status.dart';
 import '../theme.dart';
 import 'about_screen.dart';
 import 'notices_screen.dart';
+import 'task_detail_screen.dart';
 import 'staff_screen.dart' show changeMyPassword;
 
 // The desktop's sidebar colours (ui/theme.py).
@@ -26,6 +27,7 @@ const _alerts = 'alerts';
 /// and More (the full menu).
 const _barIcons = <String, IconData>{
   'home': Icons.home_rounded,
+  'tasks': Icons.task_alt,
   'bill': Icons.receipt_long,
   'orders': Icons.assignment_outlined,
   'stock': Icons.inventory_2_outlined,
@@ -101,18 +103,29 @@ class _HomeShellState extends State<HomeShell> {
         'restoration' => 'restoration',
         'orders' => 'orders', // a new website order
         'stock' => 'stock',
+        _ when what != null && (what == 'tasks' || what.startsWith('tasks:')) => 'tasks',
         _ => null,
       };
+
+  /// A tap on a task notification opens the task itself (`tasks:<id>`).
+  void _openTask(String? payload) {
+    if (payload == null || !payload.startsWith('tasks:') || !widget.session.allows('tasks')) return;
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => TaskDetailScreen(session: widget.session, taskId: payload.substring(6), onSignOut: widget.onSignOut),
+    ));
+  }
 
   void _tapped(String? payload) {
     if (!mounted) return;
     final screen = _screenFor(payload);
     _go(screen != null && widget.session.allows(screen) ? screen : _alerts);
+    _openTask(payload);
   }
 
   void _openNotice(Notice n) {
     final screen = _screenFor(n.screen);
     if (screen != null) _go(screen);
+    _openTask(n.payload);
   }
 
   /// The app is open, so show new things as a bar instead of a system notification.

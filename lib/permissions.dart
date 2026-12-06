@@ -55,22 +55,25 @@ const _peopleBoss = [
   'site:content:manage', 'site:stats:read',
 ];
 
+/// The task board (backend: every built-in role except the accountant).
+const _taskBoard = ['tasks:task:work'];
+
 const builtinActions = <String, List<String>>{
   'owner': ['*'],
   'manager': [
     'finance:ledger:read', 'iam:role:read', 'iam:role:write', 'iam:user_role:assign',
-    ..._paymaster, ..._attendanceBoss, ..._salesBoss, ..._productionBoss, ..._labBoss,
+    ..._taskBoard, ..._paymaster, ..._attendanceBoss, ..._salesBoss, ..._productionBoss, ..._labBoss,
     ..._docsBoss, ..._peopleBoss, ..._labourBoss, ..._timberBoss, ..._statutoryBoss,
     'leave:request:create', 'leave:request:approve', 'leave:request:read_all',
   ],
   'accountant': ['finance:ledger:read', 'finance:balance_sheet:read'],
   'sales': [
-    ..._attendanceDesk, ..._salesDesk, ..._floorView, 'inventory:stock_location:view',
+    ..._taskBoard, ..._attendanceDesk, ..._salesDesk, ..._floorView, 'inventory:stock_location:view',
     ..._docsDesk, ..._peopleDesk,
   ],
-  'achari': [..._achari, ..._timberView],
-  'worker': [..._floorView, 'lab:part:read'],
-  'artisan': [..._floorView, ..._artisan],
+  'achari': [..._taskBoard, ..._achari, ..._timberView],
+  'worker': [..._taskBoard, ..._floorView, 'lab:part:read'],
+  'artisan': [..._taskBoard, ..._floorView, ..._artisan],
 };
 
 /// Does [pattern] (with `*` for "anything") match [text]?

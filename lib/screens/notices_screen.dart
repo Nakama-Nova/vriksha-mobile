@@ -10,7 +10,7 @@ import '../widgets.dart';
 class NoticesScreen extends StatelessWidget {
   const NoticesScreen({super.key, required this.status, this.onOpen});
   final ShopStatus status;
-  final void Function(Notice)? onOpen; // a notice about a scan opens the Scans tab
+  final void Function(Notice)? onOpen; // a notice opens the tab or task it is about
 
   static IconData iconFor(String kind) => switch (kind) {
         'order_web' => Icons.shopping_bag_outlined,
@@ -18,6 +18,7 @@ class NoticesScreen extends StatelessWidget {
         'low_stock' => Icons.inventory_2_outlined,
         'scan_done' => Icons.view_in_ar,
         'scan_failed' => Icons.error_outline,
+        'task_assigned' || 'task_comment' || 'task_blocked' || 'task_review' || 'task_done' => Icons.task_alt,
         _ => Icons.notifications_none,
       };
 
@@ -68,7 +69,7 @@ class NoticesScreen extends StatelessWidget {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Notify me on this phone'),
-                subtitle: const Text('Website orders, money received, low stock, finished 3D scans. '
+                subtitle: const Text('Website orders, money received, low stock, finished 3D scans, task updates. '
                     'Checked about every 15 minutes when the app is closed.',
                     style: TextStyle(fontSize: 12)),
                 value: status.state.popups,

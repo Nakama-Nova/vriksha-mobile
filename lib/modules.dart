@@ -25,6 +25,7 @@ import 'screens/scans_screen.dart';
 import 'screens/staff_screen.dart';
 import 'screens/statutory_screen.dart';
 import 'screens/stock_screen.dart';
+import 'screens/tasks_screen.dart';
 import 'screens/till_screen.dart';
 import 'screens/timber_screen.dart';
 import 'screens/wages_screen.dart';
@@ -44,6 +45,11 @@ class Module {
 /// its main_window.py). Not yet on the phone: Accounts, Roles.
 final modules = <Module>[
   Module('home', 'Home', '🏠', (_) => const HomeScreen()),
+  // The staff task board: my cards, and my team's when people report to me.
+  Module('tasks', 'My tasks', '✅', (c) {
+    final s = AppScope.of(c);
+    return TasksScreen(session: s.session, onSignOut: s.onSignOut);
+  }),
   Module('bill', 'New Bill', '🧾', (_) => const NewBillScreen(), section: 'Selling'),
   Module('till', 'Till', '🧮', (_) => const TillScreen(), section: 'Selling'),
   Module('history', 'Bill History', '📜',(_) => const HistoryScreen(), section: 'Selling'),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,7 +11,8 @@ import 'permissions.dart';
 
 /// Who is signed in, and to which server.
 class Session {
-  Session(this.baseUrl, this.token, this.username, this.role, {this.allowed});
+  Session(this.baseUrl, this.token, this.username, this.role, {this.allowed, this.client});
+  final http.Client? client; // tests pass a fake server
   final String baseUrl;
   final String token;
   final String username;
@@ -26,7 +28,7 @@ class Session {
     onExpired?.call();
   }
 
-  ApiClient get api => ApiClient(baseUrl, token: token, onUnauthorized: expire);
+  ApiClient get api => ApiClient(baseUrl, token: token, onUnauthorized: expire, client: client);
 
   /// Who the token says is signed in (its `sub`), or null if it cannot be read.
   String? get userId {
@@ -93,6 +95,7 @@ Map<String, List<String>> _places(Object? raw) => {
     };
 
 const _navActions = <String, List<String>>{
+  'tasks': ['tasks:task:work'],
   'bill': ['sales:sale:create'],
   'till': ['pos:till:open', 'pos:till:manage'],
   'history': ['sales:sale:read'],
