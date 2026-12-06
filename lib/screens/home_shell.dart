@@ -10,8 +10,10 @@ import '../theme.dart';
 import 'more_screen.dart';
 import 'notices_screen.dart';
 import 'scans_screen.dart';
+import 'task_detail_screen.dart';
+import 'tasks_screen.dart';
 
-/// Three tabs, like the design's bottom bar: Scans, Alerts and More.
+/// Four tabs, like the design's bottom bar: Scans, Tasks, Alerts and More.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.session, required this.onSignOut, this.status});
   final Session session;
@@ -49,8 +51,20 @@ class _HomeShellState extends State<HomeShell> {
 
   void _tapped(String? payload) {
     if (!mounted) return;
-    setState(() => _tab = (payload == 'restoration' || payload == 'stock') ? 0 : 1);
+    if (payload != null && (payload == 'tasks' || payload.startsWith('tasks:'))) {
+      setState(() => _tab = _tasksTab);
+      if (payload.length > 6) _openTask(payload.substring(6));
+      return;
+    }
+    setState(() => _tab = (payload == 'restoration' || payload == 'stock') ? 0 : _alertsTab);
   }
+
+  static const _tasksTab = 1;
+  static const _alertsTab = 2;
+
+  void _openTask(String id) => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => TaskDetailScreen(session: widget.session, taskId: id, onSignOut: widget.onSignOut),
+      ));
 
   /// The app is open, so show new things as a bar instead of a system notification.
   void _showFresh(List<Notice> fresh) {
@@ -60,12 +74,13 @@ class _HomeShellState extends State<HomeShell> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(text),
-        action: SnackBarAction(label: 'View', onPressed: () => setState(() => _tab = 1)),
+        action: SnackBarAction(label: 'View', onPressed: () => setState(() => _tab = _alertsTab)),
       ));
   }
 
   void _openNotice(Notice n) {
     if (n.screen == 'restoration' || n.screen == 'stock') setState(() => _tab = 0);
+    if (n.screen == 'tasks') _tapped(n.payload);
   }
 
   @override
@@ -104,6 +119,7 @@ class _HomeShellState extends State<HomeShell> {
           Expanded(
             child: IndexedStack(index: _tab, children: [
               ScansScreen(session: widget.session, onSignOut: widget.onSignOut),
+              TasksScreen(session: widget.session, onSignOut: widget.onSignOut),
               NoticesScreen(status: _status, onOpen: _openNotice),
               MoreScreen(session: widget.session, onSignOut: widget.onSignOut),
             ]),
@@ -117,13 +133,18 @@ class _HomeShellState extends State<HomeShell> {
               selectedIndex: _tab,
               onDestinationSelected: (i) {
                 setState(() => _tab = i);
-                if (i == 1) _status.markRead();
+                if (i == _alertsTab) _status.markRead();
               },
               destinations: [
                 const NavigationDestination(
                   icon: Icon(Icons.view_in_ar_outlined),
                   selectedIcon: Icon(Icons.view_in_ar),
                   label: 'Scans',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.task_alt_outlined),
+                  selectedIcon: Icon(Icons.task_alt),
+                  label: 'Tasks',
                 ),
                 NavigationDestination(
                   icon: Badge(

@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -5,13 +6,14 @@ import 'api.dart';
 
 /// Who is signed in, and to which server.
 class Session {
-  Session(this.baseUrl, this.token, this.username, this.role);
+  Session(this.baseUrl, this.token, this.username, this.role, {this.client});
   final String baseUrl;
   final String token;
   final String username;
   final String role;
+  final http.Client? client; // tests pass a fake server
 
-  ApiClient get api => ApiClient(baseUrl, token: token);
+  ApiClient get api => ApiClient(baseUrl, token: token, client: client);
 
   /// Owner and manager see every scan and can pick the product.
   bool get isStaffLead => role == 'owner' || role == 'manager';
