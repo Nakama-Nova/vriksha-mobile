@@ -255,7 +255,7 @@ class ApiClient {
   /// The task board: [person] is one person's cards, [team] a person and everyone under them.
   Future<TaskBoard> taskBoard({String? person, String? team}) async {
     final r = await _send(() => _http.get(
-          _uri('/tasks/board', {if (person != null) 'person': person, if (team != null) 'team': team}),
+          _uri('/tasks/board', {'person': ?person, 'team': ?team}),
           headers: _headers,
         ));
     return TaskBoard.fromJson(_decode(r) as Map<String, dynamic>);
@@ -287,9 +287,9 @@ class ApiClient {
           body: jsonEncode({
             'title': title,
             if (description != null && description.isNotEmpty) 'description': description,
-            if (backlog) 'assignee_id': null else if (assigneeId != null) 'assignee_id': assigneeId,
+            if (backlog) 'assignee_id': null else 'assignee_id': ?assigneeId,
             'priority': priority,
-            if (dueDate != null) 'due_date': dueDate,
+            'due_date': ?dueDate,
           }),
         ));
     _decode(r);
@@ -300,7 +300,7 @@ class ApiClient {
     final r = await _send(() => _http.patch(
           _uri('/tasks/$id'),
           headers: _headers,
-          body: jsonEncode({'status': status, if (blockedReason != null) 'blocked_reason': blockedReason}),
+          body: jsonEncode({'status': status, 'blocked_reason': ?blockedReason}),
         ));
     _decode(r);
   }

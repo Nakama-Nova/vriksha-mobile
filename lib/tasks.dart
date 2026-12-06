@@ -1,5 +1,5 @@
-/// The staff task board: what the server sends (docs/TASKS.md in the backend) and the
-/// plain words the phone shows for it.
+// The staff task board: what the server sends (docs/TASKS.md in the backend) and the
+// plain words the phone shows for it.
 
 /// The board's columns, left to right. `cancelled` takes a card off the board, so it is
 /// not a column here.

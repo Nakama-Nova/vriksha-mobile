@@ -107,7 +107,7 @@ class _HomeShellState extends State<HomeShell> {
         _ => null,
       };
 
-  /// A tap on a task notification opens the task itself ("tasks:<id>").
+  /// A tap on a task notification opens the task itself (`tasks:<id>`).
   void _openTask(String? payload) {
     if (payload == null || !payload.startsWith('tasks:') || !widget.session.allows('tasks')) return;
     Navigator.of(context).push(MaterialPageRoute(
