@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../api.dart';
 import '../config.dart';
@@ -23,6 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _passwordSet = false; // show [_error] as good news
   bool _busy = false;
   bool _show = false;
+  late final Future<PackageInfo> _info = PackageInfo.fromPlatform();
 
   Future<void> _signIn() async {
     if (_user.text.trim().isEmpty || _pass.text.isEmpty) {
@@ -119,7 +121,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 4),
                 TextButton(onPressed: _busy ? null : _forgot, child: const Text('Forgot password?')),
                 const SizedBox(height: 4),
-                const Text('Staff desk · v1', style: TextStyle(fontSize: 12, color: textMuted)),
+                FutureBuilder(
+                  future: _info, // no number if the phone cannot say which version it has
+                  builder: (_, info) => Text(info.hasData ? 'Staff desk · v${info.data!.version}' : 'Staff desk',
+                      style: const TextStyle(fontSize: 12, color: textMuted)),
+                ),
               ]),
             ),
           ),

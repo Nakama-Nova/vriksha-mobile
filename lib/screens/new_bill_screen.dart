@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../kit.dart';
+import '../live.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'bill_lines.dart';
@@ -39,15 +40,19 @@ class _NewBillScreenState extends State<NewBillScreen> {
   // One id per distinct bill: if the answer is lost and the user taps again, the
   // server returns the bill it already recorded instead of billing twice.
   String? _clientId;
+  Listenable? _live; // prices or stock changed on the server; the bill being made is kept
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _live?.removeListener(_loadItems);
+    _live = LiveSignal.of(context)?..addListener(_loadItems);
     if (_items.isEmpty && _loadError == null) _loadItems();
   }
 
   @override
   void dispose() {
+    _live?.removeListener(_loadItems);
     _phone.dispose();
     _name.dispose();
     super.dispose();
@@ -70,7 +75,12 @@ class _NewBillScreenState extends State<NewBillScreen> {
     _loadPlaces(scope.session.api);
     try {
       final items = await scope.session.api.allItems();
-      if (mounted) setState(() => _items = items);
+      if (mounted) {
+        setState(() {
+          _items = items;
+          _loadError = null;
+        });
+      }
     } on ApiException catch (e) {
       if (e.status == 401) return; // Session.expire() is already signing out, with its notice
       if (mounted) setState(() => _loadError = e.message);

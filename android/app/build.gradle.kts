@@ -4,6 +4,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Push notifications, once the Firebase file is here; without it the app builds as before.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "studio.vriksha.vriksha_capture"
     compileSdk = flutter.compileSdkVersion

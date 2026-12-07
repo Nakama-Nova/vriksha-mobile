@@ -161,7 +161,7 @@ class _BillPageState extends State<BillPage> {
                   trailing: Text(rupees(i['total_price']), style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
               const Divider(),
-              kv('Subtotal (before GST)', rupees(before)),
+              kv(tax > 0 ? 'Subtotal (before GST)' : 'Subtotal', rupees(before)),
               if (tax > 0) kv('GST', '${rupees(tax)}  (CGST ${rupees(tax / 2)} + SGST ${rupees(tax / 2)})'),
               if (discount > 0) kv('Discount', '-${rupees(discount)}'),
               kv('Total', rupees(sale['total_amount'])),

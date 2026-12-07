@@ -119,6 +119,12 @@ String summaryText(List<Map> rows) {
   return 'In the yards now: ${parts.join(',  ')}';
 }
 
+/// The server's stock list printout: what the filters on screen show, every lot of it.
+String stockPdfPath(String status, {String? yard, String? species, String? seasoning, String code = ''}) => Uri(
+        path: '/timber/lots.pdf',
+        queryParameters: {'status': status, 'place_id': ?yard, 'species_id': ?species, 'seasoning': ?seasoning, if (code.isNotEmpty) 'q': code})
+    .toString();
+
 /// The timber yard: every lot of logs and sawn timber with its size, cubic feet, bay,
 /// seasoning and papers. A depot manager sees only their own yard (the server filters, and
 /// the actions follow what each yard allows). The desktop's Timber screen.
@@ -203,6 +209,9 @@ class _TimberScreenState extends State<TimberScreen> {
     await infoSheet(context, '${l['lot_code']}: ledger', [
       Text('${sizeText(l)}, received ${l['received_pieces']} piece(s), ${l['received_cft']} cft. '
           'Now ${l['pieces']} piece(s), ${l['cft']} cft.'),
+      gap(),
+      OutlinedButton(
+          onPressed: () => openPdf(context, '/timber/lots/${l['id']}/ledger.pdf', '${l['lot_code']}-ledger'), child: const Text('Print')),
       gap(),
       for (final m in (l['movements'] as List? ?? const []).cast<Map>())
         _spaced(RowCard(title: movementWord(m, d.places), lines: [
@@ -343,17 +352,21 @@ class _TimberScreenState extends State<TimberScreen> {
           return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
             hint(summaryText(d.summary)),
             gap(),
-            if (s.can(_master))
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton(
+            Wrap(spacing: 8, children: [
+              OutlinedButton(
+                onPressed: () => openPdf(
+                    c, stockPdfPath(_status, yard: _yard, species: _species, seasoning: _season, code: _code), 'timber-stock'),
+                child: const Text('Print stock'),
+              ),
+              if (s.can(_master))
+                OutlinedButton(
                   onPressed: () async {
                     await pushScoped(context, const TimberMastersScreen());
                     if (mounted) setState(() => _gen++);
                   },
                   child: const Text('Species and grades'),
                 ),
-              ),
+            ]),
             gap(),
             ..._filters(d),
             gap(),

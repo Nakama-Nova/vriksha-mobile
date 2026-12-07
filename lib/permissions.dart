@@ -52,7 +52,7 @@ const _docsBoss = [
 const _peopleDesk = ['people:user:read'];
 const _peopleBoss = [
   ..._peopleDesk, 'people:user:read_pay', 'people:user:id_card', 'comments:comment:review',
-  'site:content:manage', 'site:stats:read',
+  'site:content:manage', 'site:stats:read', 'site:journal:write', 'people:signature:write',
 ];
 
 /// The task board (backend: every built-in role except the accountant).

@@ -1,4 +1,4 @@
-# Vriksha Capture
+# Vriksha Desk
 
 The phone app for the Vriksha Studios shop (Flutter, Android). It mirrors the staff desk on the desktop, and it is where a piece is captured (photos or one video), uploaded straight to the shop's private file store, and followed while the workshop PC builds the 3D model. It also alerts staff to new orders, payments, low stock and finished scans.
 

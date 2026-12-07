@@ -77,7 +77,7 @@ class SystemAlerts implements Alerter {
     await init();
     await _plugin.show(
       id: 2,
-      title: 'Update available: Vriksha Capture $version',
+      title: 'Update available: Vriksha Desk $version',
       body: 'Open the app to download it.',
       notificationDetails: _details,
       payload: 'update',

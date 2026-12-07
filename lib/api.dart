@@ -432,6 +432,14 @@ class ApiClient {
     _decode(r);
   }
 
+  /// GET /events, held open: the server names what changed. [client] is its own connection.
+  Future<http.StreamedResponse> openEvents(http.Client client) => client.send(http.Request('GET', _uri('/events'))
+    ..headers.addAll({
+      if (token != null) 'Authorization': 'Bearer $token',
+      'Accept': 'text/event-stream',
+      'Accept-Encoding': 'identity', // compression would hold events back
+    }));
+
   // The desktop's screens all speak plain JSON to the same server; one generic
   // call per verb keeps each screen to its own logic. Paths match the desktop's.
   Future<dynamic> getJson(String path, [Map<String, String>? query]) async =>
@@ -460,9 +468,9 @@ class ApiClient {
   /// A file posted as a form, with the form's other fields (a demolition picture). A full-size
   /// photo on a slow line is given longer than other calls.
   Future<dynamic> postFile(String path, List<int> bytes, String filename, String contentType,
-          Map<String, String> fields) async =>
+          Map<String, String> fields, {String method = 'POST'}) async => // PUT replaces (my signature)
       _decode(await _send(() async {
-        final req = http.MultipartRequest('POST', _uri(path))
+        final req = http.MultipartRequest(method, _uri(path))
           ..headers.addAll({if (token != null) 'Authorization': 'Bearer $token'})
           ..fields.addAll(fields)
           ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename, contentType: MediaType.parse(contentType)));

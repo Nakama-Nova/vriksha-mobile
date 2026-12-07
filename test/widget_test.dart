@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:vriksha_capture/screens/about_screen.dart';
 import 'package:vriksha_capture/screens/login_screen.dart';
 import 'package:vriksha_capture/screens/scans_screen.dart';
@@ -16,6 +17,14 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pump();
     expect(find.text('Enter your username and password'), findsOneWidget);
+  });
+
+  testWidgets('login shows the installed version', (tester) async {
+    PackageInfo.setMockInitialValues(
+        appName: 'Vriksha', packageName: 'studio.vriksha', version: '9.8.7', buildNumber: '1', buildSignature: '');
+    await tester.pumpWidget(MaterialApp(theme: brandTheme(), home: LoginScreen(onSignedIn: (_) {})));
+    await tester.pumpAndSettle();
+    expect(find.text('Staff desk · v9.8.7'), findsOneWidget);
   });
 
   designTests();

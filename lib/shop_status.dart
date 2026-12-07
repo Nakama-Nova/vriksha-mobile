@@ -5,7 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'alerts.dart';
 import 'api.dart';
 import 'background.dart';
+import 'live.dart';
 import 'notices.dart';
+import 'push.dart';
 import 'session.dart';
 import 'updates.dart';
 
@@ -20,6 +22,7 @@ class ShopStatus extends ChangeNotifier with WidgetsBindingObserver {
     UpdateChecker? updates,
     this.every = const Duration(minutes: 1),
     this.onFresh,
+    this.onTopics,
     this.startSystem = true,
   })  : _poller = poller ?? NoticePoller(session.api, session.username, null),
         _updates = updates ?? UpdateChecker(session.api);
@@ -28,10 +31,12 @@ class ShopStatus extends ChangeNotifier with WidgetsBindingObserver {
   final Duration every;
   final bool startSystem; // tests do not touch the phone's notification system
   final void Function(List<Notice> fresh)? onFresh; // the screen shows these itself
+  final void Function(List<String> topics)? onTopics; // the server says these changed
 
   final NoticePoller _poller;
   final UpdateChecker _updates;
   Timer? _timer;
+  LiveEvents? _live;
   bool _polling = false;
 
   NoticeState state = NoticeState();
@@ -49,21 +54,35 @@ class ShopStatus extends ChangeNotifier with WidgetsBindingObserver {
         await SystemAlerts.instance.init();
         await SystemAlerts.instance.askPermission();
         await startBackgroundChecks();
+        unawaited(startPush(session.api));
       } catch (_) {
         // no notification system (an old phone, a test): the open app still works
       }
     }
+    if (_disposed) return;
     _timer = Timer.periodic(every, (_) => refresh());
+    if (startSystem) {
+      _live = LiveEvents(session.api, (topics) {
+        onTopics?.call(topics);
+        refresh(updates: false); // a change often comes with a notification
+      })
+        ..start();
+    }
     await refresh();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) refresh();
+    if (state == AppLifecycleState.resumed) {
+      _live?.start();
+      refresh();
+    } else if (state == AppLifecycleState.paused) {
+      _live?.stop(); // nobody is looking; the background task covers notifications
+    }
   }
 
-  /// Ask the server what is new and whether an update is out.
-  Future<void> refresh() async {
+  /// Ask the server what is new and, unless told not to, whether an update is out.
+  Future<void> refresh({bool updates = true}) async {
     if (_polling || _disposed) return;
     _polling = true;
     try {
@@ -75,8 +94,10 @@ class ShopStatus extends ChangeNotifier with WidgetsBindingObserver {
     } finally {
       _polling = false;
     }
-    final found = await _updates.check();
-    update = found != null && !await UpdateChecker.dismissed(found.version) ? found : null;
+    if (updates) {
+      final found = await _updates.check();
+      update = found != null && !await UpdateChecker.dismissed(found.version) ? found : null;
+    }
     if (!_disposed) notifyListeners();
   }
 
@@ -110,6 +131,7 @@ class ShopStatus extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    _live?.stop();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

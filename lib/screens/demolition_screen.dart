@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
+import 'demolition_agreement.dart';
 import 'demolition_photos.dart';
 import 'places_screen.dart' show qtyText;
 
@@ -265,14 +266,55 @@ class _DemolitionScreenState extends State<DemolitionScreen> {
     if (mounted) setState(() => _gen++); // it may have been changed or deleted there
   }
 
+  /// Agreements waiting for the owner. None for others, or where the server has no agreements yet.
+  Future<List> _waiting(ApiClient api) async {
+    if (!AppScope.of(context).session.can(approveRight)) return const [];
+    try {
+      return await api.getJson('/demolition/agreements', {'status': 'pending'}) as List;
+    } on ApiException {
+      return const [];
+    }
+  }
+
+  void _showWaiting(List waiting) => actionSheet(context, 'Waiting for approval', [
+        for (final a in waiting)
+          (
+            '${a['number']}  ${a['building_name']} · ${a['party_name'] ?? ''}',
+            () async {
+              await pushScoped(context, AgreementApproval('${a['id']}'));
+              if (mounted) setState(() => _gen++);
+            },
+          ),
+      ]);
+
+  List<Widget> _tools(BuildContext c, List waiting) {
+    final s = AppScope.of(c).session;
+    return [
+      Wrap(spacing: 8, runSpacing: 4, children: [
+        if (waiting.isNotEmpty)
+          FilledButton(onPressed: () => _showWaiting(waiting), child: Text('Waiting for approval (${waiting.length})')),
+        if (s.can(signatureRight)) OutlinedButton(onPressed: () => pushScoped(c, const SignatureScreen()), child: const Text('My signature')),
+        OutlinedButton(
+            onPressed: () => openPdf(c, '/demolition/buildings.pdf', 'demolition-buildings'), child: const Text('Print all buildings')),
+        if (s.can(_write))
+          OutlinedButton(
+              onPressed: () => openPdf(c, '/demolition/for-sale.pdf', 'demolition-unsold'), child: const Text('Print unsold items')),
+      ]),
+      gap(),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) => Screen(
         title: 'Demolition',
         fab: AppScope.of(context).session.can(_write) ? addFab('Add building', _add) : null,
-        body: Loader<List>(
+        body: Loader<(List, List)>(
           key: ValueKey(_gen),
-          load: (api) async => await api.getJson('/demolition/buildings') as List,
-          builder: (c, rows, reload) => ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
+          load: (api) async => (await api.getJson('/demolition/buildings') as List, await _waiting(api)),
+          builder: (c, got, reload) {
+            final (rows, waiting) = got;
+            return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
+            ..._tools(c, waiting),
             if (rows.isEmpty) hint('No buildings yet.'),
             for (final b in rows.cast<Map>())
               _spaced(RowCard(
@@ -281,14 +323,29 @@ class _DemolitionScreenState extends State<DemolitionScreen> {
                 trailing: const Icon(Icons.chevron_right, color: textMuted),
                 onTap: () => _open(b),
               )),
-          ]),
+          ]);
+          },
         ),
       );
 }
 
 // ---- one building -----------------------------------------------------------
 
-const _tabs = ['Money', 'Costs', 'What came out', 'Pictures'];
+const _tabs = ['Money', 'Costs', 'What came out', 'Pictures', 'Partners'];
+
+const _ways = <(String, Object?)>[('Partner gave us', 'in'), ('We gave the partner', 'out')];
+
+String resultWords(Object? v) {
+  final n = num.tryParse('$v') ?? 0;
+  return '${n < 0 ? 'loss' : 'profit'} ${rupees(n.abs())}';
+}
+
+/// Above zero we owe the partner; below zero the partner owes us.
+String standing(Object? balance) {
+  final n = num.tryParse('$balance') ?? 0;
+  if (n == 0) return 'Settled';
+  return n > 0 ? 'We owe ${rupees(n)}' : 'Owes us ${rupees(-n)}';
+}
 
 /// One building: its statement, then money, costs, what came out and pictures.
 class BuildingScreen extends StatefulWidget {
@@ -341,7 +398,7 @@ class _BuildingScreenState extends State<BuildingScreen> {
     if (await guard(context, () async => await api.deleteJson(_base), done: 'Deleted') && mounted) Navigator.pop(context);
   }
 
-  /// [what] is "payments" or "costs". The line stays on record, marked undone.
+  /// [what] is "payments", "costs" or "partner-money". The line stays on record, marked undone.
   Future<void> _undo(String what, Map row, Future<void> Function() reload) async {
     final v = await showForm(context, 'Why undo ${rupees(row['amount'])}? (kept on record)', const [F('reason', 'Why', required: true)],
         ok: 'Undo', check: (v) => '${v['reason']}'.length < 3 ? 'Say why, in a few words.' : null);
@@ -437,6 +494,73 @@ class _BuildingScreenState extends State<BuildingScreen> {
     ];
   }
 
+  Future<void> _partnerForm(Map? p, Future<void> Function() reload) async {
+    final v = await showForm(context, p == null ? 'Add partner' : 'Edit partner', [
+      F('name', 'Partner', initial: p?['name'], required: true),
+      F('share_percent', 'Share, % of profit or loss', kind: K.number, initial: p?['share_percent'], required: true),
+    ]);
+    if (v == null || !mounted) return;
+    await _save((api) => p == null ? api.postJson('$_base/partners', v) : api.putJson('/demolition/partners/${p['id']}', v), reload);
+  }
+
+  Future<void> _partnerMoney(Map p, Future<void> Function() reload) async {
+    final v = await showForm(context, 'Money: ${p['name']}', const [
+      F('paid_on', 'Date', kind: K.date),
+      F('direction', 'Which way', kind: K.choice, initial: 'in', choices: _ways, required: true),
+      F('amount', 'Amount', kind: K.money, required: true),
+      F('method', 'By', kind: K.choice, initial: 'cash', choices: _methods),
+      F('note', 'Note'),
+    ]);
+    if (v != null && mounted) await _save((api) => api.postJson('/demolition/partners/${p['id']}/money', v), reload);
+  }
+
+  Future<void> _removePartner(Map p, Future<void> Function() reload) async {
+    if (!await confirm(context, 'Partners', 'Remove ${p['name']}? Only a partner with no money recorded can be removed.',
+            ok: 'Remove') ||
+        !mounted) {
+      return;
+    }
+    await _save((api) async => await api.deleteJson('/demolition/partners/${p['id']}'), reload);
+  }
+
+  List<Widget> _partnerTab(Map b, Map view, Future<void> Function() reload) {
+    final may = _may(_money, b);
+    final partners = (view['partners'] as List).cast<Map>(), money = (view['money'] as List).cast<Map>();
+    final names = {for (final p in partners) p['id']: p['name']};
+    return [
+      hint(partners.isEmpty
+          ? 'No partners: this building is all yours.'
+          : 'Building so far: ${resultWords(view['result'])}. Your part (${qtyText(view['our_percent'])}%): ${resultWords(view['our_share'])}.\n'
+              'Counting what is unsold at its estimate: ${resultWords(view['result_with_yard'])}, your part ${resultWords(view['our_share_with_yard'])}.'),
+      gap(),
+      if (may) FilledButton(onPressed: () => _partnerForm(null, reload), child: const Text('Add partner')),
+      for (final p in partners)
+        _spaced(RowCard(
+          title: '${p['name']}  ${qtyText(p['share_percent'])}%',
+          lines: [
+            'Put in ${rupees(p['put_in'])} · Taken out ${rupees(p['taken_out'])}',
+            'Share: ${resultWords(p['share'])} · ${standing(p['balance'])}',
+          ],
+          onTap: may
+              ? () => actionSheet(context, '${p['name']}', [
+                    ('Money', () => _partnerMoney(p, reload)),
+                    ('Edit', () => _partnerForm(p, reload)),
+                    ('Remove', () => _removePartner(p, reload)),
+                  ])
+              : null,
+        )),
+      heading('Money in and out'),
+      if (money.isEmpty) hint('None.'),
+      for (final x in money)
+        _moneyRow(
+            rupees(x['amount']),
+            ['${showDate(x['paid_on'])} · ${names[x['partner_id']] ?? ''} · ${word(_ways, x['direction'])}', '${x['note'] ?? ''}'],
+            x,
+            may,
+            () => _undo('partner-money', x, reload)),
+    ];
+  }
+
   List<Widget> _costTab(Map b, Map s, Future<void> Function() reload) {
     final may = _may(_write, b);
     final costs = (s['costs'] as List).cast<Map>();
@@ -506,6 +630,9 @@ class _BuildingScreenState extends State<BuildingScreen> {
       if (who.isNotEmpty) hint(who),
       gap(),
       Wrap(spacing: 10, runSpacing: 8, children: [
+        OutlinedButton(
+            onPressed: () => openPdf(context, '$_base/statement.pdf', '${b['code']}-statement'), child: const Text('Print statement')),
+        OutlinedButton(onPressed: () => pushScoped(context, AgreementScreen(b)), child: const Text('Agreement')),
         if (b['latitude'] != null)
           OutlinedButton(onPressed: () => openMap(context, b['latitude'], b['longitude']), child: const Text('Open on map')),
         if (_may(_write, b)) OutlinedButton(onPressed: () => _edit(b, reload), child: const Text('Edit')),
@@ -535,7 +662,10 @@ class _BuildingScreenState extends State<BuildingScreen> {
   Widget build(BuildContext context) => Screen(
         title: 'Demolition',
         body: Loader<Map>(
-          load: (api) async => await api.getJson('$_base/statement') as Map,
+          load: (api) async => {
+            ...await api.getJson('$_base/statement') as Map,
+            'partnership': await api.getJson('$_base/partners'),
+          },
           builder: (c, s, reload) {
             final b = s['building'] as Map;
             return CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
@@ -546,6 +676,7 @@ class _BuildingScreenState extends State<BuildingScreen> {
                   if (_tab == 0) ..._moneyTab(b, s, reload),
                   if (_tab == 1) ..._costTab(b, s, reload),
                   if (_tab == 2) ..._foundTab(b, s, reload),
+                  if (_tab == 4) ..._partnerTab(b, s['partnership'] as Map, reload),
                 ]),
               ),
               if (_tab == 3)

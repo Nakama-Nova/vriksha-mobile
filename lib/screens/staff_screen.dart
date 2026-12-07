@@ -5,6 +5,7 @@ import '../kit.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'documents_page.dart';
+import 'extra_roles_page.dart';
 
 const _roles = <(String, Object?)>[
   ('Owner', 'owner'),
@@ -136,6 +137,8 @@ class _StaffScreenState extends State<StaffScreen> {
                   onTap: () => actionSheet(context, '${u['username']}', [
                     ('Edit', () => _save(u)),
                     ('Reset password', () => _reset(u)),
+                    if (u['id'] != _me && AppScope.of(context).session.can('iam:user_role:assign'))
+                      ('Extra roles', () => pushScoped<void>(context, ExtraRolesPage(user: u, roles: _choices))),
                     if (AppScope.of(context).session.can('people:user:read_documents'))
                       ('Documents', () => pushScoped<void>(context, DocumentsPage(user: u))),
                     if (u['id'] == _me || AppScope.of(context).session.can('people:user:id_card'))

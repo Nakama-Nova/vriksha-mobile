@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
 import 'api.dart';
+import 'live.dart';
 import 'session.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -200,11 +201,20 @@ class Loader<T> extends StatefulWidget {
 class _LoaderState<T> extends State<Loader<T>> {
   T? _data;
   String? _error;
+  Listenable? _live; // beats when the server says these records changed
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _live?.removeListener(_reload);
+    _live = LiveSignal.of(context)?..addListener(_reload);
     if (_data == null && _error == null) _reload();
+  }
+
+  @override
+  void dispose() {
+    _live?.removeListener(_reload);
+    super.dispose();
   }
 
   Future<void> _reload() async {
@@ -383,7 +393,7 @@ enum K { text, multiline, password, money, number, date, optDate, choice, flag }
 /// One form field. [choices] are (label, value) pairs for K.choice.
 class F {
   const F(this.key, this.label,
-      {this.kind = K.text, this.initial, this.choices = const [], this.required = false, this.hint});
+      {this.kind = K.text, this.initial, this.choices = const [], this.required = false, this.hint, this.when});
   final String key;
   final String label;
   final K kind;
@@ -391,6 +401,9 @@ class F {
   final List<(String, Object?)> choices;
   final bool required;
   final String? hint;
+
+  /// Show this field only while it applies to what is in the others; hidden, it is not required.
+  final bool Function(Map<String, Object?> values)? when;
 }
 
 /// A bottom-sheet form. Returns the values by key (blank text = null, money/number
@@ -468,11 +481,15 @@ class _FormSheetState extends State<_FormSheet> {
     }
   }
 
+  Map<String, Object?> get _now => {for (final f in widget.fields) f.key: _read(f)};
+
+  bool _shown(F f) => f.when?.call(_now) ?? true;
+
   void _submit() {
     final out = <String, Object?>{};
     for (final f in widget.fields) {
       final v = _read(f);
-      if (f.required && (v == null || (f.kind == K.money && (v as double) <= 0))) {
+      if (f.required && _shown(f) && (v == null || (f.kind == K.money && (v as double) <= 0))) {
         return setState(() => _problem = '${f.label}: please fill this in.');
       }
       out[f.key] = v;
@@ -567,11 +584,13 @@ class _FormSheetState extends State<_FormSheet> {
             Text(widget.title, style: serif(24)),
             if (widget.about != null) ...[gap(6), hint(widget.about!)],
             gap(12),
-            for (final f in widget.fields) ...[_field(f), gap(12)],
+            // keyed, so a field that appears or goes does not hand its state to its neighbour
+            for (final f in widget.fields)
+              if (_shown(f)) Padding(key: ValueKey(f.key), padding: const EdgeInsets.only(bottom: 12), child: _field(f)),
             if (widget.preview != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Text(widget.preview!({for (final f in widget.fields) f.key: _read(f)}),
+                child: Text(widget.preview!(_now),
                     style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
             if (_problem != null)
@@ -587,6 +606,46 @@ class _FormSheetState extends State<_FormSheet> {
           ]),
         ),
       );
+}
+
+/// A form that comes back with what was typed, and the server's reason, until the save goes
+/// through or the person gives up. [save] answers false to show the form again.
+Future<bool> formUntilSaved(
+  BuildContext c,
+  String title,
+  Map<String, Object?> start,
+  List<F> Function(Map<String, Object?> values) fields,
+  Future<bool> Function(ApiClient api, Map<String, Object?> values) save, {
+  String? about,
+  String? Function(Map<String, Object?> values)? check,
+}) async {
+  final api = AppScope.of(c).session.api;
+  var values = start;
+  var note = about;
+  for (;;) {
+    if (!c.mounted) return false;
+    final v = await showForm(c, title, fields(values), about: note, check: check);
+    if (v == null) return false;
+    values = v;
+    try {
+      if (await save(api, v)) {
+        if (c.mounted) snack(c, 'Saved');
+        return true;
+      }
+    } on ApiException catch (e) {
+      if (e.status == 401) return false;
+      note = e.message;
+    }
+  }
+}
+
+/// Why something is undone (the server keeps it); null when the person changes their mind.
+Future<String?> askWhy(BuildContext c, String title, String question) async {
+  final v = await showForm(c, title, const [F('why', 'Why', required: true)],
+      ok: 'OK',
+      about: '$question (kept on record)',
+      check: (v) => '${v['why']}'.length < 3 ? 'Say why, in a few words.' : null);
+  return v?['why'] as String?;
 }
 
 /// A small "key: value" row for detail sheets.
