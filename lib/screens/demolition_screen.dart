@@ -334,6 +334,15 @@ class _DemolitionScreenState extends State<DemolitionScreen> {
 const _tabs = ['Money', 'Costs', 'What came out', 'Pictures', 'Partners'];
 
 const _ways = <(String, Object?)>[('Partner gave us', 'in'), ('We gave the partner', 'out')];
+const _ourWays = <(String, Object?)>[('We put in', 'in'), ('We took back', 'out')];
+const _termKinds = <(String, Object?)>[
+  ('Partner: fixed percentage', 'percent'), ('Partner: by money put in', 'invested'), ('Debt: we return it', 'debt'), //
+];
+
+String termWords(Map p) {
+  if (p['kind'] == 'debt') return 'Debt';
+  return '${qtyText(p['share_percent'])}%${p['kind'] == 'invested' ? ' by money' : ''}';
+}
 
 String resultWords(Object? v) {
   final n = num.tryParse('$v') ?? 0;
@@ -495,11 +504,17 @@ class _BuildingScreenState extends State<BuildingScreen> {
   }
 
   Future<void> _partnerForm(Map? p, Future<void> Function() reload) async {
-    final v = await showForm(context, p == null ? 'Add partner' : 'Edit partner', [
-      F('name', 'Partner', initial: p?['name'], required: true),
-      F('share_percent', 'Share, % of profit or loss', kind: K.number, initial: p?['share_percent'], required: true),
+    final v = await showForm(context, p == null ? 'Add partner or lender' : 'Edit', [
+      F('name', 'Name', initial: p?['name'], required: true),
+      F('kind', 'Terms', kind: K.choice, initial: p?['kind'] ?? 'percent', choices: _termKinds, required: true),
+      F('share_percent', 'Share, % of profit or loss',
+          kind: K.number,
+          initial: p?['kind'] == 'percent' ? p!['share_percent'] : null,
+          required: true,
+          when: (v) => v['kind'] == 'percent'),
     ]);
     if (v == null || !mounted) return;
+    if (v['kind'] != 'percent') v['share_percent'] = null;
     await _save((api) => p == null ? api.postJson('$_base/partners', v) : api.putJson('/demolition/partners/${p['id']}', v), reload);
   }
 
@@ -512,6 +527,17 @@ class _BuildingScreenState extends State<BuildingScreen> {
       F('note', 'Note'),
     ]);
     if (v != null && mounted) await _save((api) => api.postJson('/demolition/partners/${p['id']}/money', v), reload);
+  }
+
+  Future<void> _ourMoney(Future<void> Function() reload) async {
+    final v = await showForm(context, 'Our money in this building', const [
+      F('paid_on', 'Date', kind: K.date),
+      F('direction', 'Which way', kind: K.choice, initial: 'in', choices: _ourWays, required: true),
+      F('amount', 'Amount', kind: K.money, required: true),
+      F('method', 'By', kind: K.choice, initial: 'cash', choices: _methods),
+      F('note', 'Note'),
+    ]);
+    if (v != null && mounted) await _save((api) => api.postJson('$_base/our-money', v), reload);
   }
 
   Future<void> _removePartner(Map p, Future<void> Function() reload) async {
@@ -532,14 +558,22 @@ class _BuildingScreenState extends State<BuildingScreen> {
           ? 'No partners: this building is all yours.'
           : 'Building so far: ${resultWords(view['result'])}. Your part (${qtyText(view['our_percent'])}%): ${resultWords(view['our_share'])}.\n'
               'Counting what is unsold at its estimate: ${resultWords(view['result_with_yard'])}, your part ${resultWords(view['our_share_with_yard'])}.'),
+      if (view['basis'] == 'invested')
+        hint(view['our_money_missing'] == true
+            ? 'Record your own money with "Our money": until then the split is wrong.'
+            : 'You put in ${rupees(view['our_invested'])}.'),
       gap(),
-      if (may) FilledButton(onPressed: () => _partnerForm(null, reload), child: const Text('Add partner')),
+      if (may)
+        Wrap(spacing: 10, runSpacing: 8, children: [
+          FilledButton(onPressed: () => _partnerForm(null, reload), child: const Text('Add partner or lender')),
+          if (view['basis'] == 'invested') OutlinedButton(onPressed: () => _ourMoney(reload), child: const Text('Our money')),
+        ]),
       for (final p in partners)
         _spaced(RowCard(
-          title: '${p['name']}  ${qtyText(p['share_percent'])}%',
+          title: '${p['name']}  ${termWords(p)}',
           lines: [
             'Put in ${rupees(p['put_in'])} · Taken out ${rupees(p['taken_out'])}',
-            'Share: ${resultWords(p['share'])} · ${standing(p['balance'])}',
+            p['kind'] == 'debt' ? standing(p['balance']) : 'Share: ${resultWords(p['share'])} · ${standing(p['balance'])}',
           ],
           onTap: may
               ? () => actionSheet(context, '${p['name']}', [
@@ -554,7 +588,7 @@ class _BuildingScreenState extends State<BuildingScreen> {
       for (final x in money)
         _moneyRow(
             rupees(x['amount']),
-            ['${showDate(x['paid_on'])} · ${names[x['partner_id']] ?? ''} · ${word(_ways, x['direction'])}', '${x['note'] ?? ''}'],
+            ['${showDate(x['paid_on'])} · ${names[x['partner_id']] ?? 'Us'} · ${word(names.containsKey(x['partner_id']) ? _ways : _ourWays, x['direction'])}', '${x['note'] ?? ''}'],
             x,
             may,
             () => _undo('partner-money', x, reload)),
