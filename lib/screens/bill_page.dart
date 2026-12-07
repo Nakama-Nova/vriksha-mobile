@@ -157,12 +157,17 @@ class _BillPageState extends State<BillPage> {
                   title: Text('${i['item_name'] ?? 'Item'}'),
                   subtitle: Text(
                       '${qtyText(i['quantity'])} × ${rupees(i['price_at_sale'])}'
-                      '${numOf(i['cgst_amount']) + numOf(i['sgst_amount']) > 0 ? '  + GST ${qtyText(i['gst_percent'])}% ${rupees(numOf(i['cgst_amount']) + numOf(i['sgst_amount']))}' : ''}'),
+                      '${_lineGst(i) > 0 ? '  + GST ${qtyText(i['gst_percent'])}% ${rupees(_lineGst(i))}' : ''}'),
                   trailing: Text(rupees(i['total_price']), style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
               const Divider(),
               kv(tax > 0 ? 'Subtotal (before GST)' : 'Subtotal', rupees(before)),
-              if (tax > 0) kv('GST', '${rupees(tax)}  (CGST ${rupees(tax / 2)} + SGST ${rupees(tax / 2)})'),
+              if (tax > 0)
+                kv(
+                    'GST',
+                    items.cast<Map>().any((i) => numOf(i['igst_amount']) > 0)
+                        ? '${rupees(tax)}  (IGST)'
+                        : '${rupees(tax)}  (CGST ${rupees(tax / 2)} + SGST ${rupees(tax / 2)})'),
               if (discount > 0) kv('Discount', '-${rupees(discount)}'),
               kv('Total', rupees(sale['total_amount'])),
               if (sale['amount_paid'] != null) kv('Paid', '${rupees(sale['amount_paid'])}  ·  still to pay ${rupees(due)}'),
@@ -313,3 +318,5 @@ class _ReturnPageState extends State<ReturnPage> {
     );
   }
 }
+
+num _lineGst(Map i) => numOf(i['cgst_amount']) + numOf(i['sgst_amount']) + numOf(i['igst_amount']);

@@ -40,6 +40,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
   // One id per distinct bill: if the answer is lost and the user taps again, the
   // server returns the bill it already recorded instead of billing twice.
   String? _clientId;
+  String? _shopState; // the shop's GST state, to show IGST before the bill is saved
+  (String, String?) _buyer = ('', null); // phone and GSTIN of the buyer last found
   Listenable? _live; // prices or stock changed on the server; the bill being made is kept
 
   @override
@@ -70,9 +72,19 @@ class _NewBillScreenState extends State<NewBillScreen> {
     }
   }
 
+  Future<void> _loadShopState(ApiClient api) async {
+    try {
+      final r = await api.getJson('/sales/tax-state') as Map;
+      if (mounted) setState(() => _shopState = r['shop_state'] as String?);
+    } on ApiException {
+      // an older server: show it as before
+    }
+  }
+
   Future<void> _loadItems() async {
     final scope = AppScope.of(context);
     _loadPlaces(scope.session.api);
+    _loadShopState(scope.session.api);
     try {
       final items = await scope.session.api.allItems();
       if (mounted) {
@@ -121,6 +133,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
       final c = await api.getJson('/customers/search', {'phone': phone});
       if (!mounted) return;
       if (c is Map) {
+        setState(() => _buyer = (phone, c['gstin'] as String?));
         _name.text = '${c['name'] ?? ''}';
         snack(context, 'Buyer found: ${c['name']}');
       }
@@ -178,6 +191,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
   @override
   Widget build(BuildContext context) {
     final tax = _tax;
+    final away = goesAway(_shopState, _buyer.$1 == _phone.text.trim() ? _buyer.$2 : null);
     return Screen(
       title: 'New bill',
       body: Column(children: [
@@ -188,6 +202,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                 child: TextField(
                   controller: _phone,
                   keyboardType: TextInputType.phone,
+                  onChanged: (_) => setState(() {}), // the tax shown follows the buyer
                   decoration: const InputDecoration(labelText: 'Buyer phone'),
                 ),
               ),
@@ -283,8 +298,12 @@ class _NewBillScreenState extends State<NewBillScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (tax > 0) ...[
               kv('Subtotal', rupees(_subtotal)),
-              kv('CGST', rupees(tax / 2)),
-              kv('SGST', rupees(tax / 2)),
+              if (away)
+                kv('IGST', rupees(tax))
+              else ...[
+                kv('CGST', rupees(tax / 2)),
+                kv('SGST', rupees(tax / 2)),
+              ],
             ],
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Text('Total ${rupees(_subtotal + tax)}', style: serif(24, color: okGreen)),

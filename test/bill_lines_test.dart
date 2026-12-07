@@ -18,6 +18,13 @@ Map<String, Object?> asked([Map<String, Object?> over = const {}]) =>
     {'pieces': 3, 'unit': 'rft', 'cut': false, 'rate': 100.0, 'charge': 50.0, 'charge_note': 'planing', 'gst': 18, ...over};
 
 void main() {
+  test('a buyer registered in another state means IGST', () {
+    expect(goesAway('29', '33ABCDE1234F1Z5'), isTrue);
+    expect(goesAway('29', '29ABCDE1234F1Z5'), isFalse);
+    expect(goesAway('29', null), isFalse);
+    expect(goesAway(null, '33ABCDE1234F1Z5'), isFalse);
+  });
+
   test('billed units follow the pieces, less a kept offcut; kg is weighed', () {
     expect(['cft', 'rft', 'piece', 'kg'].map((u) => billedAfterOffcut(u, 3, lot, null)), [5.001, 30, 3, null]);
     final offcut = offcutOf({'cut': true, 'off_length': 4}, lot)!;
