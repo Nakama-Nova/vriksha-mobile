@@ -35,11 +35,11 @@ void main() {
       (bySection[m.section] ??= []).add(m.label);
     }
     expect(bySection[null], ['Home', 'My tasks']); // the task board is the phone's own, like Alerts
-    expect(bySection['Selling'], ['New Bill', 'Till', 'Bill History', 'Orders', 'Buyers', 'Letters']);
+    expect(bySection['Selling'], ['New Bill', 'Till', 'Bill History', 'Orders', 'Buyers', 'Letters', 'Journal']);
     expect(bySection['Stock and buying'], ['Stock', 'Materials', 'Timber', 'Demolition', 'Purchases', 'Places']);
     expect(bySection['Workshop'], ['3D Lab', 'Restoration', 'Designs', 'Machines and tools']);
     expect(bySection['People and pay'], ['Attendance', 'Leave', 'Wages', 'Daily labour', 'Statutory pay', 'Staff']);
-    expect(bySection['Money'], ['Expenses', 'Profit', 'Budgets', 'Reports']);
+    expect(bySection['Money'], ['Expenses', 'Profit', 'Budgets', 'Accounts', 'Loans', 'Reports']);
     expect(bySection['Access'], ['Activity']);
   });
 

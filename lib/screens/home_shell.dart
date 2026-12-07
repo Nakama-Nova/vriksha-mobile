@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../alerts.dart';
 import '../kit.dart';
+import '../live.dart';
 import '../modules.dart';
 import '../notices.dart';
 import '../session.dart';
@@ -60,6 +61,8 @@ class _HomeShellState extends State<HomeShell> {
   final _opened = <String>{'home'};
   late final ShopStatus _status;
   late final bool _ownsStatus;
+  final _pulses = <String, Pulse>{};
+  late final _live = LiveRefresh(showing: () => _id, busy: _busy, reload: (id) => _pulses[id]?.beat());
 
   List<Module> get _allowed => [for (final m in modules) if (widget.session.allows(m.id)) m];
 
@@ -67,7 +70,8 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     _ownsStatus = widget.status == null;
-    _status = widget.status ?? ShopStatus(widget.session, onFresh: _showFresh);
+    _status = widget.status ??
+        ShopStatus(widget.session, onFresh: _showFresh, onTopics: (topics) => _live.heard(topics, _opened));
     if (_ownsStatus) unawaited(_start());
   }
 
@@ -83,8 +87,17 @@ class _HomeShellState extends State<HomeShell> {
     await _status.start();
   }
 
+  /// A reload now could pull the ground from under the person: something is on top of the
+  /// screen, or they are part way through typing.
+  bool _busy() {
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return true;
+    final typing = FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>();
+    return typing != null && typing.textEditingValue.text.isNotEmpty;
+  }
+
   @override
   void dispose() {
+    _live.dispose();
     if (_ownsStatus) _status.dispose();
     super.dispose();
   }
@@ -96,6 +109,7 @@ class _HomeShellState extends State<HomeShell> {
       _opened.add(id);
     });
     if (id == _alerts) _status.markRead();
+    _live.shown();
   }
 
   /// The screen a notice is about (null: just the Alerts list).
@@ -103,6 +117,8 @@ class _HomeShellState extends State<HomeShell> {
         'restoration' => 'restoration',
         'orders' => 'orders', // a new website order
         'stock' => 'stock',
+        'journal' => 'journal', // a post waiting to be published
+        'demolition' => 'demolition', // an agreement waiting for approval
         _ when what != null && (what == 'tasks' || what.startsWith('tasks:')) => 'tasks',
         _ => null,
       };
@@ -381,7 +397,10 @@ class _HomeShellState extends State<HomeShell> {
                 child: IndexedStack(
                   index: ids.indexOf(_id),
                   children: [
-                    for (final m in _allowed) _opened.contains(m.id) ? m.build(context) : const SizedBox.shrink(),
+                    for (final m in _allowed)
+                      _opened.contains(m.id)
+                          ? LiveSignal(changes: _pulses[m.id] ??= Pulse(), child: m.build(context))
+                          : const SizedBox.shrink(),
                     NoticesScreen(status: _status, onOpen: _openNotice),
                   ],
                 ),

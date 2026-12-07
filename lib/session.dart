@@ -105,6 +105,7 @@ const _navActions = <String, List<String>>{
     'letters:quotation:issue', 'letters:order_confirmation:issue',
     'letters:purchase_receipt:issue', 'letters:completion_certificate:issue',
   ],
+  'journal': ['site:journal:write'],
   'stock': ['items:item:read'],
   'materials': ['inventory:raw_material:read'],
   'purchases': ['purchases:purchase:create'],
@@ -125,6 +126,8 @@ const _navActions = <String, List<String>>{
   'expenses': ['expenses:expense:write'],
   'profit': ['items:cost:read'],
   'budgets': ['budgets:budget:read'],
+  'accounts': ['finance:ledger:read'],
+  'loans': ['finance:ledger:read'],
   'reports': ['reports:report:read'],
 };
 

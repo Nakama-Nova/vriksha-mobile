@@ -128,8 +128,8 @@ List<ReportLine> reportLines(Map shift, String place, {String? me, bool showExpe
   ];
 }
 
-/// The report as an 80 mm slip, in the app's own font (it has the ₹ sign).
-Future<Uint8List> reportPdf(List<ReportLine> lines, ByteData fontData) {
+/// The report as an 80 mm slip, in the app's own font (it has the ₹ sign), under the studio's logo.
+Future<Uint8List> reportPdf(List<ReportLine> lines, ByteData fontData, [ByteData? logo]) {
   final font = pw.Font.ttf(fontData);
   final small = pw.TextStyle(font: font, fontSize: 9);
   final big = pw.TextStyle(font: font, fontSize: 11);
@@ -150,14 +150,22 @@ Future<Uint8List> reportPdf(List<ReportLine> lines, ByteData fontData) {
       build: (_) => pw.Column(
           mainAxisSize: pw.MainAxisSize.min,
           crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-          children: [for (final l in lines) line(l)]),
+          children: [
+            // 12 mm tall, the same as on a bill
+            if (logo != null)
+              pw.Center(
+                  child: pw.Image(pw.MemoryImage(logo.buffer.asUint8List(logo.offsetInBytes, logo.lengthInBytes)),
+                      height: 12 * PdfPageFormat.mm)),
+            for (final l in lines) line(l),
+          ]),
     ));
   return doc.save();
 }
 
 Future<void> _share(BuildContext c, List<ReportLine> lines) async {
   try {
-    final bytes = await reportPdf(lines, await rootBundle.load('assets/fonts/Inter.ttf'));
+    final bytes = await reportPdf(
+        lines, await rootBundle.load('assets/fonts/Inter.ttf'), await rootBundle.load('assets/brand/logo.png'));
     await Printing.sharePdf(bytes: bytes, filename: 'till-${isoDate(DateTime.now())}.pdf');
   } catch (_) {
     if (c.mounted) snack(c, 'Could not make the PDF. Try again.');

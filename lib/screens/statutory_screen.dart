@@ -45,36 +45,6 @@ List<(String, Object?)> monthChoices(DateTime now, {int back = 23, int ahead = 1
 
 String _thisMonth() => isoDate(DateTime(DateTime.now().year, DateTime.now().month));
 
-/// A form that comes back, with what was typed and the reason, until it is saved or cancelled.
-Future<bool> _formUntilSaved(
-  BuildContext c,
-  String title,
-  Map<String, Object?> start,
-  List<F> Function(Map<String, Object?> values) fields,
-  Future<bool> Function(ApiClient api, Map<String, Object?> values) save, {
-  String? about,
-  String? Function(Map<String, Object?> values)? check,
-}) async {
-  final api = AppScope.of(c).session.api;
-  var values = start;
-  var note = about;
-  for (;;) {
-    if (!c.mounted) return false;
-    final v = await showForm(c, title, fields(values), about: note, check: check);
-    if (v == null) return false;
-    values = v;
-    try {
-      if (await save(api, v)) {
-        if (c.mounted) snack(c, 'Saved');
-        return true;
-      }
-    } on ApiException catch (e) {
-      if (e.status == 401) return false;
-      note = e.message;
-    }
-  }
-}
-
 // ---- the salary structure -------------------------------------------------
 
 const _parts = [
@@ -353,7 +323,7 @@ class _PersonPayScreenState extends State<PersonPayScreen> {
   Future<void> _structure(List<Map> rows, {bool fromStaff = false}) async {
     final pay = monthlyPay(widget.person);
     final split = pay != null && (fromStaff || rows.isEmpty);
-    final saved = await _formUntilSaved(
+    final saved = await formUntilSaved(
       context,
       'Salary structure',
       {...structureStart(rows, widget.person, widget.homeState), if (fromStaff && pay != null) ...staffSplit(pay)},
@@ -378,7 +348,7 @@ class _PersonPayScreenState extends State<PersonPayScreen> {
     final api = AppScope.of(context).session.api;
     Map? now;
     if (!await guard(context, () async => now = await api.getJson('/statutory/details/$_id') as Map) || !mounted) return;
-    final saved = await _formUntilSaved(
+    final saved = await formUntilSaved(
       context,
       'Joining details: ${_name(widget.person)}',
       Map<String, Object?>.from(now!),
@@ -510,7 +480,7 @@ class _RatesScreenState extends State<RatesScreen> {
   int _gen = 0;
 
   Future<void> _change(List<Map> rows) async {
-    final saved = await _formUntilSaved(
+    final saved = await formUntilSaved(
       context,
       'Change the rates',
       {'from': _thisMonth()},

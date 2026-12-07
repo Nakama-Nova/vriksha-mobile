@@ -76,7 +76,8 @@ void main() {
 
   test('the report makes a PDF with the app font', () async {
     final font = File('assets/fonts/Inter.ttf').readAsBytesSync();
-    final pdf = await reportPdf(reportLines(shift, 'Shop'), font.buffer.asByteData());
+    final logo = File('assets/brand/logo.png').readAsBytesSync();
+    final pdf = await reportPdf(reportLines(shift, 'Shop'), font.buffer.asByteData(), logo.buffer.asByteData());
     expect(String.fromCharCodes(pdf.take(4)), '%PDF');
   });
 

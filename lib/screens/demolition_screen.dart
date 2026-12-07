@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
+import 'demolition_agreement.dart';
 import 'demolition_photos.dart';
 import 'places_screen.dart' show qtyText;
 
@@ -265,14 +266,55 @@ class _DemolitionScreenState extends State<DemolitionScreen> {
     if (mounted) setState(() => _gen++); // it may have been changed or deleted there
   }
 
+  /// Agreements waiting for the owner. None for others, or where the server has no agreements yet.
+  Future<List> _waiting(ApiClient api) async {
+    if (!AppScope.of(context).session.can(approveRight)) return const [];
+    try {
+      return await api.getJson('/demolition/agreements', {'status': 'pending'}) as List;
+    } on ApiException {
+      return const [];
+    }
+  }
+
+  void _showWaiting(List waiting) => actionSheet(context, 'Waiting for approval', [
+        for (final a in waiting)
+          (
+            '${a['number']}  ${a['building_name']} · ${a['party_name'] ?? ''}',
+            () async {
+              await pushScoped(context, AgreementApproval('${a['id']}'));
+              if (mounted) setState(() => _gen++);
+            },
+          ),
+      ]);
+
+  List<Widget> _tools(BuildContext c, List waiting) {
+    final s = AppScope.of(c).session;
+    return [
+      Wrap(spacing: 8, runSpacing: 4, children: [
+        if (waiting.isNotEmpty)
+          FilledButton(onPressed: () => _showWaiting(waiting), child: Text('Waiting for approval (${waiting.length})')),
+        if (s.can(signatureRight)) OutlinedButton(onPressed: () => pushScoped(c, const SignatureScreen()), child: const Text('My signature')),
+        OutlinedButton(
+            onPressed: () => openPdf(c, '/demolition/buildings.pdf', 'demolition-buildings'), child: const Text('Print all buildings')),
+        if (s.can(_write))
+          OutlinedButton(
+              onPressed: () => openPdf(c, '/demolition/for-sale.pdf', 'demolition-unsold'), child: const Text('Print unsold items')),
+      ]),
+      gap(),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) => Screen(
         title: 'Demolition',
         fab: AppScope.of(context).session.can(_write) ? addFab('Add building', _add) : null,
-        body: Loader<List>(
+        body: Loader<(List, List)>(
           key: ValueKey(_gen),
-          load: (api) async => await api.getJson('/demolition/buildings') as List,
-          builder: (c, rows, reload) => ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
+          load: (api) async => (await api.getJson('/demolition/buildings') as List, await _waiting(api)),
+          builder: (c, got, reload) {
+            final (rows, waiting) = got;
+            return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
+            ..._tools(c, waiting),
             if (rows.isEmpty) hint('No buildings yet.'),
             for (final b in rows.cast<Map>())
               _spaced(RowCard(
@@ -281,7 +323,8 @@ class _DemolitionScreenState extends State<DemolitionScreen> {
                 trailing: const Icon(Icons.chevron_right, color: textMuted),
                 onTap: () => _open(b),
               )),
-          ]),
+          ]);
+          },
         ),
       );
 }
@@ -506,6 +549,9 @@ class _BuildingScreenState extends State<BuildingScreen> {
       if (who.isNotEmpty) hint(who),
       gap(),
       Wrap(spacing: 10, runSpacing: 8, children: [
+        OutlinedButton(
+            onPressed: () => openPdf(context, '$_base/statement.pdf', '${b['code']}-statement'), child: const Text('Print statement')),
+        OutlinedButton(onPressed: () => pushScoped(context, AgreementScreen(b)), child: const Text('Agreement')),
         if (b['latitude'] != null)
           OutlinedButton(onPressed: () => openMap(context, b['latitude'], b['longitude']), child: const Text('Open on map')),
         if (_may(_write, b)) OutlinedButton(onPressed: () => _edit(b, reload), child: const Text('Edit')),
