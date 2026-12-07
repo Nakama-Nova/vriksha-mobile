@@ -295,3 +295,7 @@ Future<BillLine?> addRecovered(BuildContext context, Set<String> taken) async {
       check: (v) => recoveredProblem(v, item));
   return v == null ? null : recoveredLine(v, item);
 }
+
+/// Will the bill carry IGST? The first two digits of a GSTIN are the state; the server decides.
+bool goesAway(String? shopState, String? gstin) =>
+    shopState != null && gstin != null && gstin.length >= 2 && gstin.substring(0, 2) != shopState;
