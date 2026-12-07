@@ -7,6 +7,7 @@ import 'api.dart';
 import 'background.dart';
 import 'live.dart';
 import 'notices.dart';
+import 'push.dart';
 import 'session.dart';
 import 'updates.dart';
 
@@ -53,6 +54,7 @@ class ShopStatus extends ChangeNotifier with WidgetsBindingObserver {
         await SystemAlerts.instance.init();
         await SystemAlerts.instance.askPermission();
         await startBackgroundChecks();
+        unawaited(startPush(session.api));
       } catch (_) {
         // no notification system (an old phone, a test): the open app still works
       }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'background.dart';
+import 'push.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_shell.dart';
 import 'session.dart';
@@ -57,6 +58,7 @@ class _GateState extends State<_Gate> {
   Future<void> _signOut({String? notice}) async {
     try {
       await stopBackgroundChecks(); // nothing is fetched for nobody
+      await stopPush((await SessionStore.load())?.api).timeout(const Duration(seconds: 5));
     } catch (_) {}
     await SessionStore.clear();
     if (!mounted) return;

@@ -24,6 +24,7 @@ import 'screens/profit_screen.dart';
 import 'screens/purchases_screen.dart';
 import 'screens/reports_screen.dart';
 import 'screens/restoration_screen.dart';
+import 'screens/roles_screen.dart';
 import 'screens/scans_screen.dart';
 import 'screens/staff_screen.dart';
 import 'screens/statutory_screen.dart';
@@ -45,7 +46,7 @@ class Module {
 }
 
 /// Same order, headings and names as the desktop's side panel (NAV_ITEMS and NAV_SECTIONS in
-/// its main_window.py). Not yet on the phone: Roles.
+/// its main_window.py).
 final modules = <Module>[
   Module('home', 'Home', '🏠', (_) => const HomeScreen()),
   // The staff task board: my cards, and my team's when people report to me.
@@ -86,5 +87,6 @@ final modules = <Module>[
   Module('accounts', 'Accounts', '📒', (_) => const AccountsScreen(), section: 'Money'),
   Module('loans', 'Loans', '🤝', (_) => const LoansScreen(), section: 'Money'),
   Module('reports', 'Reports', '📊', (_) => const ReportsScreen(), section: 'Money'),
+  Module('roles', 'Roles', '🔑', (_) => const RolesScreen(), section: 'Access'),
   Module('activity', 'Activity', '🕘', (_) => const ActivityScreen(), section: 'Access'),
 ];

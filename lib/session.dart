@@ -128,6 +128,7 @@ const _navActions = <String, List<String>>{
   'budgets': ['budgets:budget:read'],
   'accounts': ['finance:ledger:read'],
   'loans': ['finance:ledger:read'],
+  'roles': ['iam:role:read'],
   'reports': ['reports:report:read'],
 };
 
