@@ -144,7 +144,8 @@ class _Hero extends StatelessWidget {
           right: 16,
           bottom: 0,
           height: 52,
-          child: Row(children: [
+          // stretch, or each button is only as tall as its words
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final (i, a) in actions.indexed) ...[
               if (i > 0) const SizedBox(width: 8),
               Expanded(

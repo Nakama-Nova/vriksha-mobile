@@ -40,6 +40,15 @@ void main() {
     expect(find.text('₹35.00'), findsOneWidget);
   });
 
+  testWidgets('the quick actions on Home are full-height buttons', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: brandTheme(),
+      home: HomeShell(session: Session('https://shop.test', 't', 'u', 'sales'), onSignOut: () {}),
+    ));
+    final button = find.ancestor(of: find.text('New bill'), matching: find.byType(InkWell)).first;
+    expect(tester.getSize(button).height, 52);
+  });
+
   testWidgets('the bottom bar switches screens and More opens the menu', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: brandTheme(),
