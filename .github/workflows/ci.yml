@@ -26,6 +26,18 @@ jobs:
           channel: stable
           cache: true
 
+      # Push notifications: Firebase's file is kept in a repository secret, not in this
+      # public repository. Without it the app builds with push off.
+      - name: Add the Firebase file
+        env:
+          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES" ]; then
+            printf '%s' "$GOOGLE_SERVICES" > android/app/google-services.json
+          else
+            echo "::warning::No Firebase file: push notifications are off in this build."
+          fi
+
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
