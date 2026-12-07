@@ -24,5 +24,7 @@ void main() {
     expect(standing('10000'), 'We owe ₹10,000.00');
     expect(standing('-5'), 'Owes us ₹5.00');
     expect(standing('0.00'), 'Settled');
+    expect(termWords({'kind': 'debt', 'share_percent': '0.00'}), 'Debt');
+    expect(termWords({'kind': 'invested', 'share_percent': '25.00'}), '25% by money');
   });
 }
