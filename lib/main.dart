@@ -32,7 +32,7 @@ class CaptureApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Vriksha Capture',
+        title: 'Vriksha Desk',
         theme: brandTheme(),
         home: const _Gate(),
       );
