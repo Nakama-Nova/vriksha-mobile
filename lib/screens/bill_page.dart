@@ -242,7 +242,9 @@ class _ReturnPageState extends State<ReturnPage> {
   double get _refund => refundEstimate([
         for (var i = 0; i < widget.items.length; i++)
           (widget.items[i]['total_price'], numOf(widget.items[i]['quantity']).toInt(), _back[i]),
-      ], widget.sale['discount']);
+      ],
+          // newer bills have the discount already off each line's total
+          widget.items.any((i) => i['discount'] != null) ? 0 : widget.sale['discount']);
 
   @override
   void dispose() {
