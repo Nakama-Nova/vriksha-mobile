@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart' show MediaType;
 
 import 'notices.dart';
+import 'signed_in_client.dart';
 import 'tasks.dart';
 
 /// A server answer that was not a success. [message] is safe to show to the user.
@@ -18,7 +19,8 @@ class ApiException implements Exception {
 }
 
 class LoginResult {
-  LoginResult(this.token, this.username, this.role);
+  LoginResult(this.token, this.username, this.role, {this.refreshToken});
+  final String? refreshToken; // null from an older server
   final String token;
   final String username;
   final String role;
@@ -156,7 +158,9 @@ bool isInsecureRemote(String url) {
 class ApiClient {
   ApiClient(String baseUrl, {this.token, this.onUnauthorized, http.Client? client})
       : baseUrl = baseUrl.trim().replaceAll(RegExp(r'/+$'), ''),
-        _http = client ?? http.Client();
+        _http = token == null
+            ? (client ?? http.Client())
+            : SignedInClient(baseUrl.trim().replaceAll(RegExp(r'/+$'), ''), client ?? http.Client());
 
   final String baseUrl;
   final String? token;
@@ -218,8 +222,16 @@ class ApiClient {
           body: {'username': username, 'password': password},
         ));
     final j = _decode(r) as Map<String, dynamic>;
-    return LoginResult(
-        j['access_token'] as String, j['username'] as String, j['role'] as String);
+    return LoginResult(j['access_token'] as String, j['username'] as String, j['role'] as String,
+        refreshToken: j['refresh_token'] as String?);
+  }
+
+  /// Tell the server this phone's sign-in is over.
+  Future<void> logout(String refreshToken) async {
+    _decode(await _send(
+        () => _http.post(_uri('/auth/logout'),
+            headers: _headers, body: jsonEncode({'refresh_token': refreshToken})),
+        const Duration(seconds: 5)));
   }
 
   /// What is new for this person since [since] (a UTC time from the last answer).

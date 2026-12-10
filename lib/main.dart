@@ -60,6 +60,7 @@ class _GateState extends State<_Gate> {
       await stopBackgroundChecks(); // nothing is fetched for nobody
       await stopPush((await SessionStore.load())?.api).timeout(const Duration(seconds: 5));
     } catch (_) {}
+    await SessionStore.endOnServer();
     await SessionStore.clear();
     if (!mounted) return;
     Navigator.of(context).popUntil((r) => r.isFirst); // e.g. the New scan screen

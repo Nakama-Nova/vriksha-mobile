@@ -151,7 +151,7 @@ class SessionStore {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('username', login.username);
     await prefs.setString('role', login.role);
-    await _secure.write(key: 'token', value: login.token);
+    await keep(login.token, login.refreshToken);
     await prefs.remove('allowed'); // never carry the last person's rights over
     await prefs.remove('byPlace');
     final s = Session(apiBaseUrl, login.token, login.username, login.role);
@@ -159,8 +159,27 @@ class SessionStore {
     return s;
   }
 
+  /// A new sign-in from the server (at login, or after changing the password).
+  static Future<void> keep(String token, String? refreshToken) async {
+    await _secure.write(key: 'token', value: token);
+    if (refreshToken == null) {
+      await _secure.delete(key: 'refresh');
+    } else {
+      await _secure.write(key: 'refresh', value: refreshToken);
+    }
+  }
+
+  /// Sign out on the server too, so the stored token is worth nothing. Best effort.
+  static Future<void> endOnServer({ApiClient? api}) async {
+    try {
+      final refresh = await _secure.read(key: 'refresh');
+      if (refresh != null) await (api ?? ApiClient(apiBaseUrl)).logout(refresh);
+    } catch (_) {}
+  }
+
   static Future<void> clear() async {
     await _secure.delete(key: 'token');
+    await _secure.delete(key: 'refresh');
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('allowed');
     await prefs.remove('byPlace');
