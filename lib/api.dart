@@ -216,10 +216,11 @@ class ApiClient {
     }
   }
 
-  Future<LoginResult> login(String username, String password) async {
+  /// [otp] is the code from the authenticator app, for someone with two-step sign-in on.
+  Future<LoginResult> login(String username, String password, {String? otp}) async {
     final r = await _send(() => _http.post(
           _uri('/auth/login'),
-          body: {'username': username, 'password': password},
+          body: {'username': username, 'password': password, 'otp': ?otp},
         ));
     final j = _decode(r) as Map<String, dynamic>;
     return LoginResult(j['access_token'] as String, j['username'] as String, j['role'] as String,

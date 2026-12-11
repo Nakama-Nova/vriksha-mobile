@@ -20,6 +20,8 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _user = TextEditingController();
   final _pass = TextEditingController();
+  final _code = TextEditingController();
+  bool _needCode = false; // two-step sign-in: the server asked for the authenticator code
   late String? _error = widget.notice;
   bool _passwordSet = false; // show [_error] as good news
   bool _busy = false;
@@ -40,11 +42,17 @@ class _LoginScreenState extends State<LoginScreen> {
       _passwordSet = false;
     });
     try {
-      final login = await ApiClient(apiBaseUrl).login(_user.text.trim(), _pass.text);
+      final code = _code.text.trim();
+      final login = await ApiClient(apiBaseUrl)
+          .login(_user.text.trim(), _pass.text, otp: code.isEmpty ? null : code);
       final session = await SessionStore.save(login);
       widget.onSignedIn(session);
     } on ApiException catch (e) {
-      setState(() => _error = e.status == 401 ? 'Wrong username or password' : e.message);
+      final code = e.message.contains('authenticator app'); // the password was right
+      setState(() {
+        _needCode = _needCode || code;
+        _error = e.status == 401 && !code ? 'Wrong username or password' : e.message;
+      });
     } catch (e) {
       // Signed in, but the phone could not keep the login (e.g. secure storage).
       setState(() => _error = 'Could not finish signing in: $e');
@@ -97,6 +105,20 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   onSubmitted: (_) => _signIn(),
                 ),
+                if (_needCode) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _code,
+                    autofocus: true,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Code from authenticator app',
+                      helperText: 'Lost your phone? Type a recovery code.',
+                      prefixIcon: Icon(Icons.shield_outlined),
+                    ),
+                    onSubmitted: (_) => _signIn(),
+                  ),
+                ],
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: _passwordSet ? okGreen : badRed)),

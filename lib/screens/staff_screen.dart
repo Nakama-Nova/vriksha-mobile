@@ -48,6 +48,14 @@ class StaffScreen extends StatefulWidget {
 
 class _StaffScreenState extends State<StaffScreen> {
   int _gen = 0;
+
+  Future<void> _twoStepOff(Map u) async {
+    final api = AppScope.of(context).session.api;
+    if (await guard(context, () async => api.postJson('/auth/users/${u['id']}/two-step/off', {}),
+        done: 'Turned off. They sign in with just their password.')) {
+      setState(() => _gen++);
+    }
+  }
   String? _me;
   List<(String, Object?)> _choices = _roles; // the server's roles, custom ones too
 
@@ -143,6 +151,10 @@ class _StaffScreenState extends State<StaffScreen> {
                   onTap: () => actionSheet(context, '${u['username']}', [
                     ('Edit', () => _save(u)),
                     ('Reset password', () => _reset(u)),
+                    if (u['two_step'] == true &&
+                        u['id'] != _me &&
+                        AppScope.of(context).session.can('people:user:reset_password'))
+                      ('Turn off two-step (lost phone)', () => _twoStepOff(u)),
                     if (u['id'] != _me && AppScope.of(context).session.can('iam:user_role:assign'))
                       ('Extra roles', () => pushScoped<void>(context, ExtraRolesPage(user: u, roles: _choices))),
                     if (AppScope.of(context).session.can('people:user:read_documents'))
