@@ -100,6 +100,7 @@ const _navActions = <String, List<String>>{
   'till': ['pos:till:open', 'pos:till:manage'],
   'history': ['sales:sale:read'],
   'orders': ['sales:order:read'],
+  'estimates': ['sales:estimate:read'],
   'buyers': ['sales:customer:read'],
   'letters': [
     'letters:quotation:issue', 'letters:order_confirmation:issue',
