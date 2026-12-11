@@ -97,12 +97,14 @@ void main() {
     expect(placeState({'state': '', 'other_state': null}), '');
   });
 
-  test('statutory pay is for the owner and managers; only the owner changes rates', () {
+  test('statutory pay is for owner, managers and the accountant; only the owner changes rates', () {
     Session as_(String role) => Session('https://shop.test', 't', 'u', role);
     expect(as_('manager').allows('statutory'), isTrue);
     expect(as_('manager').can('statutory:rates:write'), isFalse);
     expect(as_('owner').can('statutory:rates:write'), isTrue);
-    for (final r in ['sales', 'accountant', 'achari', 'worker']) {
+    expect(as_('accountant').allows('statutory'), isTrue); // the CA checks the figures
+    expect(as_('accountant').can('statutory:rates:write'), isFalse);
+    for (final r in ['sales', 'achari', 'worker']) {
       expect(as_(r).allows('statutory'), isFalse, reason: r);
     }
   });

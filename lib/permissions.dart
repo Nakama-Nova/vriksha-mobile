@@ -66,7 +66,14 @@ const builtinActions = <String, List<String>>{
     ..._docsBoss, ..._peopleBoss, ..._labourBoss, ..._timberBoss, ..._statutoryBoss,
     'leave:request:create', 'leave:request:approve', 'leave:request:read_all',
   ],
-  'accountant': ['finance:ledger:read', 'finance:balance_sheet:read'],
+  // an outside accountant or CA: looks at everything about money, changes none of it
+  'accountant': [
+    'finance:ledger:read', 'finance:balance_sheet:read', 'reports:report:read', 'reports:dashboard:read',
+    'budgets:budget:read', 'sales:sale:read', 'sales:order:read', 'sales:invoice:read', 'sales:credit_note:read',
+    'sales:customer:read', 'sales:estimate:read', 'purchases:purchase:read', 'inventory:master:read',
+    'items:item:read', 'items:cost:read', 'expenses:expense:read', 'payroll:summary:read',
+    'payroll:records:read_all', 'statutory:payroll:read', 'demolition:building:read', 'labour:casual:read',
+  ],
   'sales': [
     ..._taskBoard, ..._attendanceDesk, ..._salesDesk, ..._floorView, 'inventory:stock_location:view',
     ..._docsDesk, ..._peopleDesk,
