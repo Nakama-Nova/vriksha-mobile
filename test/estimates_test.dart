@@ -27,4 +27,14 @@ void main() {
     expect(sectionsFor('demolition').any((s) => s.$2 == 'recovered'), isTrue);
     expect(estimateTotal({'direction': 'we_pay', 'total': '500'}), 'We pay ₹500.00');
   });
+
+  test('a line from the price list keeps the rate and which timber it is', () {
+    final line = priceLine({'species': 'Teak', 'form': 'sawn', 'grade': null, 'unit': 'cft', 'rate': '3200.00', 'species_id': 's1', 'grade_id': null}, 4);
+    expect(line['description'], 'Teak, sawn');
+    final sent = (estimateBody({'lines': [line]})['lines'] as List).single as Map;
+    expect(sent['rate'], '3200.00');
+    expect(sent['quantity'], '4.000');
+    expect(sent['species_id'], 's1');
+    expect(sent.containsKey('grade_id'), false);
+  });
 }

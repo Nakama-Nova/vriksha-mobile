@@ -34,6 +34,21 @@ List<(String, Object?)> sectionsFor(Object? kind) =>
 
 String estimateTotal(Map e) => e['direction'] == 'we_pay' ? 'We pay ${rupees(e['total'])}' : rupees(e['total']);
 
+String timberName(Map p) =>
+    [p['species'], p['form'], p['grade']].where((x) => x != null && '$x'.isNotEmpty).join(', ');
+
+/// A wood line filled from one row of the timber price list.
+Map<String, Object?> priceLine(Map p, Object? quantity) => {
+      'section': 'wood',
+      'description': timberName(p),
+      'quantity': quantity,
+      'unit': p['unit'],
+      'rate': p['rate'],
+      'species_id': p['species_id'],
+      'grade_id': p['grade_id'],
+      'form': p['form'],
+    };
+
 /// What is wrong with the estimate, or null.
 String? estimateProblem(Map e) {
   if ('${e['title'] ?? ''}'.trim().length < 3) return 'Say what is being priced.';
@@ -166,6 +181,27 @@ class _EstimatePageState extends State<EstimatePage> {
     _change({'lines': lines});
   }
 
+  Future<void> _fromPriceList() async {
+    final List prices;
+    try {
+      prices = await AppScope.of(context).session.api.getJson('/timber/prices') as List;
+    } on ApiException catch (e) {
+      if (mounted) snack(context, e.message);
+      return;
+    }
+    if (!mounted) return;
+    if (prices.isEmpty) return snack(context, 'No rates in the timber price list yet.');
+    final v = await showForm(context, 'Timber from the price list', [
+      F('price', 'Timber', kind: K.choice, required: true, choices: [
+        for (var i = 0; i < prices.length; i++)
+          ('${timberName(prices[i] as Map)} · ${rupees(prices[i]['rate'])} per ${prices[i]['unit']}', i),
+      ]),
+      const F('quantity', 'Quantity', kind: K.number, initial: 1),
+    ], ok: 'Add');
+    if (v == null || numOf(v['quantity']) <= 0) return;
+    _change({'lines': [..._lines, priceLine(prices[v['price'] as int] as Map, v['quantity'])]});
+  }
+
   Future<void> _run(Future<Object?> Function(ApiClient api) call, {String done = 'Saved'}) async {
     setState(() => _busy = true);
     final api = AppScope.of(context).session.api;
@@ -248,7 +284,11 @@ class _EstimatePageState extends State<EstimatePage> {
             trailing: Text(rupees(numOf(_lines[i]['quantity']) * numOf(_lines[i]['rate']))),
             onTap: mayEdit ? () => _line(i) : null,
           ),
-        if (mayEdit) OutlinedButton(onPressed: () => _line(), child: const Text('Add a cost')),
+        if (mayEdit) ...[
+          OutlinedButton(onPressed: () => _line(), child: const Text('Add a cost')),
+          gap(),
+          OutlinedButton(onPressed: _fromPriceList, child: const Text('Add timber from the price list')),
+        ],
         if (saved) ...[
           gap(14),
           kv('Our cost', rupees(_e['cost'])),
