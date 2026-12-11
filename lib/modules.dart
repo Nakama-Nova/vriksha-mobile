@@ -62,7 +62,6 @@ final modules = <Module>[
   Module('estimates', 'Estimates', '📐', (_) => const EstimatesScreen(), section: 'Selling'),
   Module('buyers', 'Buyers', '👤', (_) => const BuyersScreen(), section: 'Selling'),
   Module('letters', 'Letters', '✉️', (_) => const LettersScreen(), section: 'Selling'),
-  Module('journal', 'Journal', '📰', (_) => const JournalScreen(), section: 'Selling'),
   Module('stock', 'Stock', '📦', (_) => const StockScreen(), section: 'Stock and buying'),
   Module('materials', 'Materials', '🌳', (_) => const MaterialsScreen(), section: 'Stock and buying'),
   Module('timber', 'Timber', '🪵', (_) => const TimberScreen(), section: 'Stock and buying'),
@@ -89,6 +88,7 @@ final modules = <Module>[
   Module('accounts', 'Accounts', '📒', (_) => const AccountsScreen(), section: 'Money'),
   Module('loans', 'Loans', '🤝', (_) => const LoansScreen(), section: 'Money'),
   Module('reports', 'Reports', '📊', (_) => const ReportsScreen(), section: 'Money'),
+  Module('journal', 'Journal', '📰', (_) => const JournalScreen(), section: 'Website'),
   Module('roles', 'Roles', '🔑', (_) => const RolesScreen(), section: 'Access'),
   Module('activity', 'Activity', '🕘', (_) => const ActivityScreen(), section: 'Access'),
 ];

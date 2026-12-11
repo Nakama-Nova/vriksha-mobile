@@ -42,7 +42,7 @@ const _barIcons = <String, IconData>{
 };
 
 /// The desktop's window as a phone: the same sidebar (brand header, the same screens in
-/// the same order, shown or hidden by role, Alerts, My password, Sign Out) in a slide-out
+/// the same order, shown or hidden by role, Alerts, My account, About, Sign Out) in a slide-out
 /// menu, with the chosen screen filling the page and a bar of shortcuts under it.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.session, required this.onSignOut, this.status});
@@ -253,25 +253,26 @@ class _HomeShellState extends State<HomeShell> {
                 ]),
               ),
             ),
-            _footerButton('🔑  My password', () {
+            _footerButton('👤  My account', () {
               Navigator.pop(context);
-              changeMyPassword(context);
+              actionSheet(context, 'My account', [
+                ('My password', () => changeMyPassword(context)),
+                ('Two-step sign-in', () => twoStepSignIn(context)),
+              ]);
             }),
-            _footerButton('🔐  Two-step sign-in', () {
+            _footerButton('ℹ️  About', () {
               Navigator.pop(context);
-              twoStepSignIn(context);
-            }),
-            _footerButton('🌳  About Vriksha Studios', () {
-              Navigator.pop(context);
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen()));
-            }),
-            _footerButton('📄  Licences  ·  v1', () {
-              Navigator.pop(context);
-              showLicensePage(
-                context: context,
-                applicationName: 'Vriksha Studios',
-                applicationLegalese: 'Copyright (c) 2026 Nakama Nova. All rights reserved. Proprietary software.',
-              );
+              actionSheet(context, 'About', [
+                ('About Vriksha Studios', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen()))),
+                (
+                  'Licences',
+                  () => showLicensePage(
+                        context: context,
+                        applicationName: 'Vriksha Studios',
+                        applicationLegalese: 'Copyright (c) 2026 Nakama Nova. All rights reserved. Proprietary software.',
+                      )
+                ),
+              ]);
             }),
             _footerButton('🚪  Sign Out', widget.onSignOut, color: _sideText),
           ]),
