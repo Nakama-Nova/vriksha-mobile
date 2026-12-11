@@ -14,6 +14,7 @@ import 'about_screen.dart';
 import 'notices_screen.dart';
 import 'task_detail_screen.dart';
 import 'staff_screen.dart' show changeMyPassword;
+import 'two_step.dart';
 
 // The desktop's sidebar colours (ui/theme.py).
 const _sideBg = brandBrown;
@@ -255,6 +256,10 @@ class _HomeShellState extends State<HomeShell> {
             _footerButton('🔑  My password', () {
               Navigator.pop(context);
               changeMyPassword(context);
+            }),
+            _footerButton('🔐  Two-step sign-in', () {
+              Navigator.pop(context);
+              twoStepSignIn(context);
             }),
             _footerButton('🌳  About Vriksha Studios', () {
               Navigator.pop(context);
