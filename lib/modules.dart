@@ -18,6 +18,7 @@ import 'screens/loans_screen.dart';
 import 'screens/machines_screen.dart';
 import 'screens/materials_screen.dart';
 import 'screens/new_bill_screen.dart';
+import 'screens/estimates_screen.dart';
 import 'screens/orders_screen.dart';
 import 'screens/places_screen.dart';
 import 'screens/profit_screen.dart';
@@ -58,6 +59,7 @@ final modules = <Module>[
   Module('till', 'Till', '🧮', (_) => const TillScreen(), section: 'Selling'),
   Module('history', 'Bill History', '📜',(_) => const HistoryScreen(), section: 'Selling'),
   Module('orders', 'Orders', '📋', (_) => const OrdersScreen(), section: 'Selling'),
+  Module('estimates', 'Estimates', '📐', (_) => const EstimatesScreen(), section: 'Selling'),
   Module('buyers', 'Buyers', '👤', (_) => const BuyersScreen(), section: 'Selling'),
   Module('letters', 'Letters', '✉️', (_) => const LettersScreen(), section: 'Selling'),
   Module('journal', 'Journal', '📰', (_) => const JournalScreen(), section: 'Selling'),

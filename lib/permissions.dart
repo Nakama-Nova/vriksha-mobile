@@ -61,7 +61,7 @@ const _taskBoard = ['tasks:task:work'];
 const builtinActions = <String, List<String>>{
   'owner': ['*'],
   'manager': [
-    'finance:ledger:read', 'iam:role:read', 'iam:role:write', 'iam:user_role:assign',
+    'finance:ledger:read', 'sales:estimate:read', 'sales:estimate:write', 'iam:role:read', 'iam:role:write', 'iam:user_role:assign',
     ..._taskBoard, ..._paymaster, ..._attendanceBoss, ..._salesBoss, ..._productionBoss, ..._labBoss,
     ..._docsBoss, ..._peopleBoss, ..._labourBoss, ..._timberBoss, ..._statutoryBoss,
     'leave:request:create', 'leave:request:approve', 'leave:request:read_all',

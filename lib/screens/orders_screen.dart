@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -29,6 +30,15 @@ const _nextStep = <String, (String, String)>{
 };
 
 String statusWord(Object? s) => orderStatuses.where((x) => x.$2 == s).map((x) => x.$1).firstOrNull ?? '$s';
+
+/// A custom piece's details in one line. The count of photos has its own button.
+String specsWords(Map specs) => specs.entries
+    .where((e) => e.key != 'photos' && e.value != null && '${e.value}'.isNotEmpty)
+    .map((e) => '${e.key}: ${e.value}')
+    .join(', ');
+
+/// How many pictures the customer sent with a website request.
+int photoCount(Map specs) => int.tryParse('${specs['photos'] ?? 0}') ?? 0;
 
 Color statusColour(Object? s) => switch (s) {
       'draft' => const Color(0xFFD9822B),
@@ -313,6 +323,23 @@ class _OrderPageState extends State<OrderPage> {
     await _change(() => _api.getJson('/orders/$_id'), 'Bill ${sale!['invoice_number']} made');
   }
 
+  Future<void> _photos(int count) async {
+    final pictures = <Uint8List>[];
+    final got = await guard(context, () async {
+      for (var n = 1; n <= count; n++) {
+        pictures.add(await _api.getBytes('/orders/$_id/photos/$n'));
+      }
+    });
+    if (!got || !mounted) return;
+    await infoSheet(context, "Customer's photos", [
+      for (final bytes in pictures)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: InteractiveViewer(child: Image.memory(bytes, errorBuilder: (_, _, _) => hint('This picture could not be opened.'))),
+        ),
+    ]);
+  }
+
   Widget _chip(String text, Color c) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(border: Border.all(color: c, width: 1.2), borderRadius: BorderRadius.circular(999)),
@@ -352,11 +379,13 @@ class _OrderPageState extends State<OrderPage> {
         kv('Paid', rupees(o['advance_paid'])),
         kv('Due', rupees(o['balance_due']), color: _due > 0 ? badRed : okGreen),
         if (o['expected_delivery'] != null) kv('Promised', '${o['expected_delivery']}'),
-        if (specs.isNotEmpty) hint('Specs: ${specs.entries.map((e) => '${e.key}: ${e.value}').join(', ')}'),
+        if (specsWords(specs).isNotEmpty) hint('Specs: ${specsWords(specs)}'),
         if (o['notes'] != null && '${o['notes']}'.isNotEmpty) hint('Notes: ${o['notes']}'),
         gap(12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (step != null && _manage) FilledButton(onPressed: _advance, child: Text(step.$2)),
+          if (photoCount(specs) > 0)
+            OutlinedButton(onPressed: () => _photos(photoCount(specs)), child: Text("Customer's photos (${photoCount(specs)})")),
           if (status != 'cancelled')
             OutlinedButton(
               onPressed: _due <= 0 && amountOf(o) > 0 ? null : _pay, // nothing left to collect

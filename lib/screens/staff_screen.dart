@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../session.dart';
 import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
@@ -29,8 +30,13 @@ Future<void> changeMyPassword(BuildContext context) async {
   if ('${v['new']}'.length < _minPassword) return snack(context, 'Use at least $_minPassword characters.');
   if (v['new'] != v['repeat']) return snack(context, 'The two new passwords are not the same.');
   final api = AppScope.of(context).session.api;
-  await guard(context, () async => api.postJson('/auth/me/password', {'current_password': v['current'], 'new_password': v['new']}),
-      done: 'Password changed');
+  await guard(context, () async {
+    final r = await api.postJson('/auth/me/password', {'current_password': v['current'], 'new_password': v['new']});
+    // every older sign-in just ended: keep the new one, so this phone stays signed in
+    if (r is Map && r['access_token'] is String) {
+      await SessionStore.keep(r['access_token'] as String, r['refresh_token'] as String?);
+    }
+  }, done: 'Password changed');
 }
 
 /// Staff accounts (owner only): add, edit, switch on/off, reset a password.

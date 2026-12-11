@@ -42,6 +42,10 @@ class _ProfitScreenState extends State<ProfitScreen> {
             kv('Owed to staff now', rupees(r['unpaid_wages'])),
             kv('Advances staff owe you', rupees(r['advances_outstanding'])),
             kv('Timber and materials in stock', rupees(r['raw_material_stock_value'])),
+            // the profit above counts demolition work in full
+            if (numOf(r['partners_share']) != 0)
+              kv('Partners\' part of demolition ${numOf(r['partners_share']) > 0 ? 'profit' : 'loss'} so far',
+                  rupees(numOf(r['partners_share']).abs())),
             if ((r['expenses_by_category'] as List).isNotEmpty) ...[
               gap(),
               Text(
