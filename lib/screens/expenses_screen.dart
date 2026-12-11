@@ -72,11 +72,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   @override
   Widget build(BuildContext context) {
     final owner = AppScope.of(context).session.can('expenses:expense:void');
+    final writes = AppScope.of(context).session.can('expenses:expense:write');
     final (start, end) = periodRange(_period);
     final q = <String, String>{'start_date': ?start, 'end_date': ?end};
     return Screen(
       title: 'Expenses',
-      fab: addFab('Add expense', _save),
+      fab: writes ? addFab('Add expense', _save) : null,
       body: Loader<(List, Map)>(
         key: ValueKey('$_gen$_period'),
         load: (api) async => (
@@ -107,10 +108,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     '${e['notes'] ?? ''}',
                   ],
                   trailing: Text(rupees(e['amount']), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  onTap: () => actionSheet(context, '${e['category']} ${rupees(e['amount'])}', [
-                    ('Edit', () => _save(e)),
-                    if (owner) ('Cancel entry', () => _void(e)),
-                  ]),
+                  onTap: !writes
+                      ? null
+                      : () => actionSheet(context, '${e['category']} ${rupees(e['amount'])}', [
+                            ('Edit', () => _save(e)),
+                            if (owner) ('Cancel entry', () => _void(e)),
+                          ]),
                 ),
               ),
           ]);

@@ -58,7 +58,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
   @override
   Widget build(BuildContext context) => Screen(
         title: 'Purchases',
-        fab: addFab('New purchase', _new),
+        fab: AppScope.of(context).session.can('purchases:purchase:create') ? addFab('New purchase', _new) : null,
         body: Loader<(List, List)>(
           key: ValueKey(_gen),
           load: (api) async =>
