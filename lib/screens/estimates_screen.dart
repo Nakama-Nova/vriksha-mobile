@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
+import '../whatsapp.dart';
 
 // Estimates (backend /estimates): work out a price for an enquiry from its costs, hand the
 // customer a quotation, and turn a yes into an order or a demolition job. The server does the
@@ -303,6 +304,10 @@ class _EstimatePageState extends State<EstimatePage> {
             FilledButton(onPressed: _busy ? null : _save, child: const Text('Save and work out the price'))
           else ...[
             FilledButton(onPressed: _busy ? null : _quotation, child: const Text('Quotation')),
+            gap(),
+            OutlinedButton(
+                onPressed: () => openWhatsApp(context, _e['party_phone'] as String?, estimateMessage(_e)),
+                child: const Text('Send on WhatsApp')),
             gap(),
             Row(children: [
               Expanded(child: OutlinedButton(onPressed: _busy ? null : _accept, child: const Text('Accept'))),

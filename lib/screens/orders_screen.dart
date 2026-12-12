@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
+import '../whatsapp.dart';
 import 'expenses_screen.dart' show payMethods, methodWord;
 import 'letters_screen.dart' show issueLetter;
 
@@ -393,6 +394,10 @@ class _OrderPageState extends State<OrderPage> {
             ),
           if (status != 'cancelled')
             OutlinedButton(onPressed: () => issueLetter(context, 'order_confirmation', order: _o), child: const Text('Confirmation letter')),
+          if (status != 'cancelled')
+            OutlinedButton(
+                onPressed: () => openWhatsApp(context, o['customer_phone'] as String?, orderMessage(o)),
+                child: const Text('Send on WhatsApp')),
           if (billed != null || _billable.contains(status))
             OutlinedButton(onPressed: _bill, child: Text(billed != null ? 'Open bill' : 'Create bill')),
           if (isOpen && _manage && billed == null) OutlinedButton(onPressed: _edit, child: const Text('Edit')),
