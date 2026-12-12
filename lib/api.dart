@@ -497,11 +497,13 @@ class ApiClient {
   Future<dynamic> deleteJson(String path, [Map<String, String>? query]) => _body('DELETE', path, null, query);
 
   /// Every product: the server returns at most 100 per call, so read page by page.
-  Future<List<Map<String, dynamic>>> allItems() async {
+  Future<List<Map<String, dynamic>>> allItems() => allRows('/items/');
+
+  /// Every row of a list, page by page: the server returns at most 100 a call.
+  Future<List<Map<String, dynamic>>> allRows(String path) async {
     final out = <Map<String, dynamic>>[];
     while (true) {
-      final page = (await getJson('/items/', {'limit': '100', 'offset': '${out.length}'}))
-          as List;
+      final page = (await getJson(path, {'limit': '100', 'offset': '${out.length}'})) as List;
       out.addAll(page.cast<Map<String, dynamic>>());
       if (page.length < 100) return out;
     }
