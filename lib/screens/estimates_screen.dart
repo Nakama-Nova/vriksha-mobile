@@ -79,7 +79,8 @@ Map<String, Object?> estimateBody(Map e) {
     'profit_percent': numOf(e['profit_percent']).toStringAsFixed(2),
     'gst_percent': numOf(e['gst_percent']).toStringAsFixed(2),
     'quoted_amount': quoted > 0 ? quoted.toStringAsFixed(2) : null,
-    'valid_days': numOf(e['valid_days'] ?? 15).round(),
+    // left out: the server fills in the shop's usual number of days
+    if (numOf(e['valid_days']) > 0) 'valid_days': numOf(e['valid_days']).round(),
   };
 }
 
@@ -131,7 +132,7 @@ class EstimatePage extends StatefulWidget {
 
 class _EstimatePageState extends State<EstimatePage> {
   late Map<String, Object?> _e = widget.estimate == null
-      ? {'kind': 'furniture', 'lines': <Map>[], 'valid_days': 15, 'status': 'open'}
+      ? {'kind': 'furniture', 'lines': <Map>[], 'status': 'open'}
       : Map<String, Object?>.from(widget.estimate!);
   late bool _unsaved = widget.estimate == null;
   bool _busy = false;
@@ -153,7 +154,7 @@ class _EstimatePageState extends State<EstimatePage> {
       F('profit_percent', 'Profit %', kind: K.number, initial: _e['profit_percent']),
       F('gst_percent', 'GST %', kind: K.number, initial: _e['gst_percent']),
       F('quoted_amount', 'My own price, before GST', kind: K.money, initial: _e['quoted_amount'], hint: 'Empty: work it out'),
-      F('valid_days', 'Quotation valid for (days)', kind: K.number, initial: _e['valid_days']),
+      F('valid_days', 'Quotation valid for (days)', kind: K.number, initial: _e['valid_days'], hint: 'Empty: the usual'),
       F('notes', 'Note on the quotation', initial: _e['notes']),
     ], ok: 'OK');
     if (v != null) _change(v);

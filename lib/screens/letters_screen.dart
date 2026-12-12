@@ -322,7 +322,7 @@ class _QuotationPageState extends State<_QuotationPage> {
   final _phone = TextEditingController();
   final _address = TextEditingController();
   final _subject = TextEditingController();
-  final _days = TextEditingController(text: '15');
+  final _days = TextEditingController(); // empty: the shop's usual number of days
   final _notes = TextEditingController();
   final _lines = [_QLine()];
   String? _problem;
@@ -345,10 +345,10 @@ class _QuotationPageState extends State<_QuotationPage> {
         if (l.text.text.trim().isNotEmpty)
           {'description': l.text.text.trim(), 'quantity': l.qty, 'unit_price': (double.tryParse(l.price.text.trim()) ?? 0).toStringAsFixed(2)},
     ];
-    final days = int.tryParse(_days.text.trim()) ?? 15;
+    final days = int.tryParse(_days.text.trim());
     if (_name.text.trim().isEmpty) return setState(() => _problem = 'Enter who the quotation is for.');
     if (lines.isEmpty) return setState(() => _problem = 'Describe at least one piece.');
-    if (days < 1 || days > 365) return setState(() => _problem = 'Valid for 1 to 365 days.');
+    if (_days.text.trim().isNotEmpty && (days == null || days < 1 || days > 365)) return setState(() => _problem = 'Valid for 1 to 365 days.');
     String? nz(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     Navigator.of(context).pop(<String, Object?>{
       'party_name': _name.text.trim(),
@@ -356,7 +356,7 @@ class _QuotationPageState extends State<_QuotationPage> {
       'party_address': nz(_address),
       'subject': nz(_subject),
       'lines': lines,
-      'valid_days': days,
+      'valid_days': ?days,
       'notes': nz(_notes),
     });
   }
@@ -414,7 +414,7 @@ class _QuotationPageState extends State<_QuotationPage> {
           TextField(
             controller: _days,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Valid for (days)'),
+            decoration: const InputDecoration(labelText: 'Valid for (days)', hintText: 'Empty: the usual'),
           ),
           gap(10),
           TextField(controller: _notes, maxLines: 2, decoration: const InputDecoration(labelText: 'Notes')),
