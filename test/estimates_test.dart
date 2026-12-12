@@ -19,7 +19,10 @@ void main() {
     expect(body['lines'], [
       {'piece': 'Table', 'section': 'wood', 'description': 'Teak', 'quantity': '10.000', 'unit': 'pc', 'rate': '800.00'},
     ]);
-    expect((body['profit_percent'], body['quoted_amount'], body['valid_days']), ('25.00', null, 15));
+    expect((body['profit_percent'], body['quoted_amount']), ('25.00', null));
+    // nothing typed: the server fills in the shop's usual number of days
+    expect(body.containsKey('valid_days'), isFalse);
+    expect(estimateBody({...e, 'valid_days': 30})['valid_days'], 30);
   });
 
   test('only demolition lists recovered material, and money we pay says so', () {
