@@ -65,6 +65,24 @@ String itemsSummary(Map o) {
   return '${qty > 1 ? '$qty × ' : ''}$name${items.length > 1 ? '  +${items.length - 1} more' : ''}';
 }
 
+/// Days until the promised date; below zero is late.
+int daysLeft(Map o, [DateTime? today]) {
+  final now = today ?? DateTime.now();
+  final due = DateTime.parse('${o['expected_delivery']}'.split('T').first);
+  return (due.difference(DateTime(now.year, now.month, now.day)).inHours / 24).round();
+}
+
+String dueWords(int left) {
+  if (left < 0) return '${-left} day${left < -1 ? 's' : ''} late';
+  return left == 0 ? 'today' : left == 1 ? 'tomorrow' : 'in $left days';
+}
+
+/// Orders not yet delivered that are late or promised within a week, soonest first.
+List<Map> dueSoon(List orders, [DateTime? today]) => [
+      for (final o in orders.cast<Map>())
+        if (_open.contains(o['status']) && o['expected_delivery'] != null && daysLeft(o, today) <= 7) o,
+    ]..sort((a, b) => '${a['expected_delivery']}'.compareTo('${b['expected_delivery']}'));
+
 /// The price the customer pays for a catalogue piece: selling price plus GST.
 double priceWithGst(Map item) {
   final p = numOf(item['selling_price']) * (1 + numOf(item['gst_percent']) / 100);
@@ -93,13 +111,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   Future<List> _load(ApiClient api) async {
-    final asked = (_status == 'open' || _status == 'all') ? null : _status;
-    final rows = await api.getJson('/orders/', {
-      'limit': '100',
+    final asked = (_status == 'open' || _status == 'due' || _status == 'all') ? null : _status;
+    final query = {
       'status': ?asked,
       'source': ?_source,
       if (_search.isNotEmpty) 'search': _search,
-    }) as List;
+    };
+    // a late order may be an old one: look through them all, not the newest 100
+    if (_status == 'due') return dueSoon(await api.allRows('/orders/', query));
+    final rows = await api.getJson('/orders/', {'limit': '100', ...query}) as List;
     return _status == 'open' ? [for (final o in rows) if (_open.contains(o['status'])) o] : rows;
   }
 
@@ -144,6 +164,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   decoration: const InputDecoration(labelText: 'Show'),
                   items: [
                     const DropdownMenuItem(value: 'open', child: Text('Open orders')),
+                    const DropdownMenuItem(value: 'due', child: Text('Late and due this week')),
                     const DropdownMenuItem(value: 'all', child: Text('All orders')),
                     for (final (label, value) in orderStatuses) DropdownMenuItem(value: value, child: Text(label)),
                   ],
@@ -166,9 +187,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
               ),
             ]),
             gap(12),
-            if (rows.isEmpty) hint('No orders here.'),
+            if (rows.isEmpty) hint(_status == 'due' ? 'Nothing is late or due this week.' : 'No orders here.'),
             for (final o in rows) _card(o as Map),
-            if (rows.length >= 100) hint('The newest 100.'),
+            if (_status != 'due' && rows.length >= 100) hint('The newest 100.'),
           ]),
         ),
       );
@@ -184,7 +205,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
           customer,
           itemsSummary(o),
           '${rupees(amountOf(o))} · paid ${rupees(o['advance_paid'])} · due ${rupees(o['balance_due'])}'
-              '${o['expected_delivery'] != null ? ' · promised ${o['expected_delivery']}' : ''}',
+              '${o['expected_delivery'] != null ? ' · promised ${o['expected_delivery']}' : ''}'
+              '${_status == 'due' ? ' (${dueWords(daysLeft(o))})' : ''}',
         ],
         trailing: Text(statusWord(o['status']),
             style: TextStyle(color: statusColour(o['status']), fontWeight: FontWeight.w600, fontSize: 12)),

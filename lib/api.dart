@@ -500,10 +500,10 @@ class ApiClient {
   Future<List<Map<String, dynamic>>> allItems() => allRows('/items/');
 
   /// Every row of a list, page by page: the server returns at most 100 a call.
-  Future<List<Map<String, dynamic>>> allRows(String path) async {
+  Future<List<Map<String, dynamic>>> allRows(String path, [Map<String, String> query = const {}]) async {
     final out = <Map<String, dynamic>>[];
     while (true) {
-      final page = (await getJson(path, {'limit': '100', 'offset': '${out.length}'})) as List;
+      final page = (await getJson(path, {...query, 'limit': '100', 'offset': '${out.length}'})) as List;
       out.addAll(page.cast<Map<String, dynamic>>());
       if (page.length < 100) return out;
     }
