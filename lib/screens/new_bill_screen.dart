@@ -5,6 +5,7 @@ import '../kit.dart';
 import '../live.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../whatsapp.dart';
 import 'bill_lines.dart';
 import 'till_screen.dart';
 
@@ -176,7 +177,12 @@ class _NewBillScreenState extends State<NewBillScreen> {
       builder: (d) => AlertDialog(
         title: const Text('Bill created'),
         content: Text('Bill ${sale!['invoice_number']}\nTotal ${rupees(sale!['total_amount'])}'),
-        actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('OK'))],
+        actions: [
+          TextButton(
+              onPressed: () => sendBillOnWhatsApp(context, api, sale!, name: name, phone: phone),
+              child: const Text('Send on WhatsApp')),
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('OK')),
+        ],
       ),
     );
     setState(() {

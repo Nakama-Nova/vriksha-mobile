@@ -6,6 +6,7 @@ import '../api.dart';
 import '../kit.dart';
 import '../session.dart';
 import '../theme.dart';
+import '../whatsapp.dart';
 import 'expenses_screen.dart' show methodWord;
 import 'history_screen.dart' show isCancelled, payColour, payWord, refundEstimate;
 import 'places_screen.dart' show qtyText;
@@ -202,6 +203,10 @@ class _BillPageState extends State<BillPage> {
                   OutlinedButton(
                       onPressed: () => openPdf(context, '/invoices/${sale['invoice_number']}/pdf', '${sale['invoice_number']}'),
                       child: const Text('Open the bill PDF')),
+                if (!cancelled)
+                  OutlinedButton(
+                      onPressed: () => sendBillOnWhatsApp(context, s.api, sale, items: items),
+                      child: const Text('Send on WhatsApp')),
                 if (!cancelled && due > 0 && s.can('sales:payment:add'))
                   FilledButton(onPressed: () => _addPayment(sale), child: const Text('Add payment')),
                 if (canReturn && s.can('sales:sale:return'))
