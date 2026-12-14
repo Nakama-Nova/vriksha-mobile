@@ -8,6 +8,7 @@ import '../session.dart';
 import '../theme.dart';
 import '../uploader.dart';
 import '../widgets.dart';
+import '../lang.dart';
 
 const minPhotos = 8; // a full 3D object; a flat carving needs just one straight-on photo
 
@@ -89,11 +90,11 @@ class _NewScanScreenState extends State<NewScanScreen> {
     }
     final width = double.tryParse(_width.text.trim());
     if (_width.text.trim().isNotEmpty && (width == null || width <= 0 || width > 5000)) {
-      setState(() => _error = 'The real width must be between 1 and 5000 mm.');
+      setState(() => _error = 'The real width must be between 1 and 5000 mm.'.tr);
       return;
     }
     if (_gcode && width == null) {
-      setState(() => _error = 'G-code needs the real width of the piece. Measure it and enter it.');
+      setState(() => _error = 'G-code needs the real width of the piece. Measure it and enter it.'.tr);
       return;
     }
     setState(() {
@@ -121,12 +122,12 @@ class _NewScanScreenState extends State<NewScanScreen> {
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Uploaded. The workshop PC will pick it up.')));
+          SnackBar(content: Text('Uploaded. The workshop PC will pick it up.'.tr)));
       Navigator.of(context).pop(true);
     } on UploadFailed catch (e) {
       _unfinishedScan = e.scanId;
       _unfinishedFiles = files;
-      if (mounted) setState(() => _error = '${e.reason} Tap Upload to try again.');
+      if (mounted) setState(() => _error = '{0} Tap Upload to try again.'.trf([e.reason]));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -140,7 +141,7 @@ class _NewScanScreenState extends State<NewScanScreen> {
     final isPhotos = _kind == 'photos';
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: const BrandAppBar(title: 'New scan', back: true),
+      appBar: BrandAppBar(title: 'New scan'.tr, back: true),
       bottomNavigationBar: ActionBar(
         child: uploading
             ? Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -151,28 +152,28 @@ class _NewScanScreenState extends State<NewScanScreen> {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 const SizedBox(height: 8),
-                Text('Uploading ${(100 * (_progress ?? 0)).round()}%. Keep the app open.'),
+                Text('Uploading {0}%. Keep the app open.'.trf([(100 * (_progress ?? 0)).round()])),
               ])
             : FilledButton.icon(
                 onPressed: _upload,
                 icon: const Icon(Icons.cloud_upload_outlined),
-                label: Text(_unfinishedScan != null ? 'Try again' : 'Upload'),
+                label: Text(_unfinishedScan != null ? 'Try again'.tr : 'Upload'.tr),
               ),
       ),
       body: ListView(padding: const EdgeInsets.all(20), children: [
         SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'relief', label: Text('Flat carving'), icon: Icon(Icons.crop_portrait)),
-            ButtonSegment(value: 'full', label: Text('Full 3D object'), icon: Icon(Icons.view_in_ar_outlined)),
+          segments: [
+            ButtonSegment(value: 'relief', label: Text('Flat carving'.tr), icon: Icon(Icons.crop_portrait)),
+            ButtonSegment(value: 'full', label: Text('Full 3D object'.tr), icon: Icon(Icons.view_in_ar_outlined)),
           ],
           selected: {_shape},
           onSelectionChanged: uploading ? null : (s) => setState(() => _shape = s.first),
         ),
         const SizedBox(height: 10),
         SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'photos', label: Text('Photos'), icon: Icon(Icons.photo_camera_outlined)),
-            ButtonSegment(value: 'video', label: Text('Video'), icon: Icon(Icons.videocam_outlined)),
+          segments: [
+            ButtonSegment(value: 'photos', label: Text('Photos'.tr), icon: Icon(Icons.photo_camera_outlined)),
+            ButtonSegment(value: 'video', label: Text('Video'.tr), icon: Icon(Icons.videocam_outlined)),
           ],
           selected: {_kind},
           onSelectionChanged: uploading ? null : (s) => _switchKind(s.first),
@@ -182,13 +183,13 @@ class _NewScanScreenState extends State<NewScanScreen> {
           child: Text(_shape == 'relief'
               ? 'Stand straight in front of the carving, keep it flat to the camera and take one sharp photo in even light '
                   '(more are fine: the sharpest is used). Any PC can build this in a minute or two. The depth is '
-                  'estimated, so enter the real width.'
+                  'estimated, so enter the real width.'.tr
               : isPhotos
-                  ? 'Walk slowly around the piece and take $minPhotos or more photos, each overlapping the last. '
+                  ? 'Walk slowly around the piece and take {0} or more photos, each overlapping the last. '
                       'Use even light, keep the whole piece in frame, and avoid shiny glare. '
-                      'This waits for a PC with an NVIDIA graphics card.'
+                      'This waits for a PC with an NVIDIA graphics card.'.trf([minPhotos])
                   : 'Record one slow walk-around, up to 90 seconds. Keep the whole piece in frame '
-                      'and move steadily. Even light works best. This waits for a PC with an NVIDIA graphics card.'),
+                      'and move steadily. Even light works best. This waits for a PC with an NVIDIA graphics card.'.tr),
         ),
         const SizedBox(height: 14),
         Wrap(spacing: 8, runSpacing: 8, children: [
@@ -196,27 +197,27 @@ class _NewScanScreenState extends State<NewScanScreen> {
             FilledButton.icon(
                 onPressed: uploading ? null : _takePhoto,
                 icon: const Icon(Icons.photo_camera_outlined),
-                label: const Text('Take photo')),
+                label: Text('Take photo'.tr)),
             OutlinedButton.icon(
                 onPressed: uploading ? null : _pickPhotos,
                 icon: const Icon(Icons.photo_library_outlined),
-                label: const Text('Choose photos')),
+                label: Text('Choose photos'.tr)),
           ] else ...[
             FilledButton.icon(
                 onPressed: uploading ? null : () => _video(ImageSource.camera),
                 icon: const Icon(Icons.videocam_outlined),
-                label: const Text('Record video')),
+                label: Text('Record video'.tr)),
             OutlinedButton.icon(
                 onPressed: uploading ? null : () => _video(ImageSource.gallery),
                 icon: const Icon(Icons.video_library_outlined),
-                label: const Text('Choose video')),
+                label: Text('Choose video'.tr)),
           ],
         ]),
         const SizedBox(height: 10),
         Text(
           isPhotos
-              ? '${_paths.length} photo${_paths.length == 1 ? '' : 's'} chosen'
-              : (_paths.isEmpty ? 'No video chosen' : 'Video chosen'),
+              ? (_paths.length == 1 ? '1 photo chosen'.tr : '{0} photos chosen'.trf([_paths.length]))
+              : (_paths.isEmpty ? 'No video chosen'.tr : 'Video chosen'.tr),
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
         if (isPhotos && _paths.isNotEmpty) ...[
@@ -249,19 +250,19 @@ class _NewScanScreenState extends State<NewScanScreen> {
           controller: _width,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           enabled: !uploading,
-          decoration: const InputDecoration(
-            labelText: 'Real width of the piece (mm), optional',
-            helperText: 'Measure it with a tape. It sets the true size of the 3D model.',
+          decoration: InputDecoration(
+            labelText: 'Real width of the piece (mm), optional'.tr,
+            helperText: 'Measure it with a tape. It sets the true size of the 3D model.'.tr,
           ),
         ),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
+        DropdownButtonFormField<String>(isExpanded: true, 
           initialValue: _quality,
-          decoration: const InputDecoration(labelText: 'Quality'),
-          items: const [
-            DropdownMenuItem(value: 'fast', child: Text('Fast (rough shape)')),
-            DropdownMenuItem(value: 'normal', child: Text('Normal')),
-            DropdownMenuItem(value: 'high', child: Text('High (slower)')),
+          decoration: InputDecoration(labelText: 'Quality'.tr),
+          items: [
+            DropdownMenuItem(value: 'fast', child: Text('Fast (rough shape)'.tr)),
+            DropdownMenuItem(value: 'normal', child: Text('Normal'.tr)),
+            DropdownMenuItem(value: 'high', child: Text('High (slower)'.tr)),
           ],
           onChanged: uploading ? null : (v) => setState(() => _quality = v ?? 'normal'),
         ),
@@ -270,12 +271,12 @@ class _NewScanScreenState extends State<NewScanScreen> {
           DropdownButtonFormField<String?>(
             initialValue: _restorationId,
             isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Temple restoration (optional)',
-              helperText: 'Pick one to keep this scan with that restoration. Only the owner and artisans see it.',
+            decoration: InputDecoration(
+              labelText: 'Temple restoration (optional)'.tr,
+              helperText: 'Pick one to keep this scan with that restoration. Only the owner and artisans see it.'.tr,
             ),
             items: [
-              const DropdownMenuItem<String?>(value: null, child: Text('Not for a restoration')),
+              DropdownMenuItem<String?>(value: null, child: Text('Not for a restoration'.tr)),
               for (final r in _restorations)
                 DropdownMenuItem<String?>(value: r.id, child: Text(r.label)),
             ],
@@ -284,7 +285,7 @@ class _NewScanScreenState extends State<NewScanScreen> {
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('Also make CNC G-code (flat carvings; needs the width)'),
+            title: Text('Also make CNC G-code (flat carvings; needs the width)'.tr),
             value: _gcode,
             onChanged: uploading ? null : (v) => setState(() => _gcode = v ?? false),
           ),
@@ -294,9 +295,9 @@ class _NewScanScreenState extends State<NewScanScreen> {
           DropdownButtonFormField<String?>(
             initialValue: _itemId,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Product (optional)'),
+            decoration: InputDecoration(labelText: 'Product (optional)'.tr),
             items: [
-              const DropdownMenuItem<String?>(value: null, child: Text('Choose later')),
+              DropdownMenuItem<String?>(value: null, child: Text('Choose later'.tr)),
               for (final i in _items)
                 DropdownMenuItem<String?>(value: i.id, child: Text('${i.name}  (${i.sku})')),
             ],

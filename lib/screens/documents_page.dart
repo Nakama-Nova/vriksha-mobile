@@ -4,8 +4,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../kit.dart';
+import '../lang.dart';
 
-const _docKinds = <(String, Object?)>[('ID proof', 'id_proof'), ('Contract', 'contract'), ('Photo', 'photo'), ('Other', 'other')];
+List<(String, Object?)> get _docKinds => <(String, Object?)>[('ID proof'.tr, 'id_proof'), ('Contract'.tr, 'contract'), ('Photo'.tr, 'photo'), ('Other'.tr, 'other')];
 const _docTypes = {'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png', 'webp': 'image/webp', 'pdf': 'application/pdf'};
 const maxDocBytes = 10 * 1024 * 1024;
 
@@ -14,8 +15,8 @@ String? docType(String name) => _docTypes[name.split('.').last.toLowerCase()];
 
 /// Why a file cannot be kept, in the desktop's words; null if it can.
 String? checkDocument(String name, int size) {
-  if (docType(name) == null) return 'Only photos (JPG, PNG, WebP) and PDF files can be kept.';
-  if (size > maxDocBytes) return 'Files can be 10 MB at most.';
+  if (docType(name) == null) return 'Only photos (JPG, PNG, WebP) and PDF files can be kept.'.tr;
+  if (size > maxDocBytes) return 'Files can be 10 MB at most.'.tr;
   return null;
 }
 
@@ -42,10 +43,10 @@ class _DocumentsPageState extends State<DocumentsPage> {
   ApiClient get _api => AppScope.of(context).session.api;
 
   Future<void> _add() async {
-    final v = await showForm(context, 'Add a document', [
-      const F('kind', 'What is it', kind: K.choice, choices: _docKinds, initial: 'id_proof'),
-      const F('source', 'Photo from', kind: K.choice, choices: [('Camera', 'camera'), ('Gallery', 'gallery')], initial: 'camera'),
-    ], ok: 'Choose photo');
+    final v = await showForm(context, 'Add a document'.tr, [
+      F('kind', 'What is it'.tr, kind: K.choice, choices: _docKinds, initial: 'id_proof'),
+      F('source', 'Photo from'.tr, kind: K.choice, choices: [('Camera'.tr, 'camera'), ('Gallery'.tr, 'gallery')], initial: 'camera'),
+    ], ok: 'Choose photo'.tr);
     if (v == null || !mounted) return;
     final api = _api;
     final x = await ImagePicker().pickImage(
@@ -55,7 +56,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
     if (!mounted) return;
     final problem = checkDocument(x.name, size);
     if (problem != null) return snack(context, problem);
-    snack(context, 'Sending…');
+    snack(context, 'Sending…'.tr);
     final ok = await guard(context, () async {
       final signed = await api.postJson('$_base/upload-url',
           {'kind': v['kind'], 'filename': x.name, 'content_type': docType(x.name), 'size': size}) as Map;
@@ -65,7 +66,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
           size,
           (_) {});
       await api.postJson('$_base/${signed['document_id']}/confirm');
-    }, done: 'Document saved');
+    }, done: 'Document saved'.tr);
     if (ok && mounted) setState(() => _gen++);
   }
 
@@ -83,16 +84,16 @@ class _DocumentsPageState extends State<DocumentsPage> {
     }
     final link = url;
     if (link == null || !await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication)) {
-      if (mounted) snack(context, 'The document could not be opened.');
+      if (mounted) snack(context, 'The document could not be opened.'.tr);
     }
   }
 
   Future<void> _remove(Map doc) async {
-    if (!await confirm(context, 'Remove document?', '${doc['filename']} will be deleted for good.', ok: 'Remove') || !mounted) {
+    if (!await confirm(context, 'Remove document?'.tr, '{0} will be deleted for good.'.trf([doc['filename']]), ok: 'Remove'.tr) || !mounted) {
       return;
     }
     final api = _api;
-    if (await guard(context, () async => await api.deleteJson('$_base/${doc['id']}'), done: 'Removed') && mounted) {
+    if (await guard(context, () async => await api.deleteJson('$_base/${doc['id']}'), done: 'Removed'.tr) && mounted) {
       setState(() => _gen++);
     }
   }
@@ -101,14 +102,14 @@ class _DocumentsPageState extends State<DocumentsPage> {
   Widget build(BuildContext context) {
     final write = AppScope.of(context).session.can('people:user:write_documents');
     return Screen(
-      title: 'Documents',
+      title: 'Documents'.tr,
       subtitle: '${widget.user['full_name'] ?? widget.user['username']}',
-      fab: write ? addFab('Add document', _add) : null,
+      fab: write ? addFab('Add document'.tr, _add) : null,
       body: Loader<List>(
         key: ValueKey(_gen),
         load: (api) async => await api.getJson(_base) as List,
         builder: (c, rows, reload) => ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
-          if (rows.isEmpty) hint('No documents kept yet.'),
+          if (rows.isEmpty) hint('No documents kept yet.'.tr),
           for (final d in rows.cast<Map>())
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -116,8 +117,8 @@ class _DocumentsPageState extends State<DocumentsPage> {
                 title: docKindWord(d['kind']),
                 lines: ['${d['filename']}', showDate(d['uploaded_at'])],
                 onTap: () => actionSheet(context, docKindWord(d['kind']), [
-                  ('Open', () => _view(d)),
-                  if (write) ('Remove', () => _remove(d)),
+                  ('Open'.tr, () => _view(d)),
+                  if (write) ('Remove'.tr, () => _remove(d)),
                 ]),
               ),
             ),

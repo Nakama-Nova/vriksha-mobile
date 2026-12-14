@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../kit.dart';
 import '../permissions.dart';
+import '../lang.dart';
 
 /// Who may do what: the desktop's Roles screen. A role is a name plus the actions ticked for
 /// it. The server refuses to give a role more than the person changing it holds, and says so.
@@ -51,7 +52,7 @@ class _RolesScreenState extends State<RolesScreen> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Roles',
+        title: 'Roles'.tr,
         body: Loader<(List<Map>, List<Map>, Map<String, Map>)>(
           key: ValueKey(_gen),
           load: (api) async => (
@@ -62,17 +63,17 @@ class _RolesScreenState extends State<RolesScreen> {
           builder: (c, data, reload) {
             final (roles, actions, policies) = data;
             return ListView(padding: const EdgeInsets.all(16), children: [
-              hint('A role is a name plus the things it may do. Give someone a role on the Staff screen.'),
+              hint('A role is a name plus the things it may do. Give someone a role on the Staff screen.'.tr),
               gap(),
               if (AppScope.of(c).session.can('iam:role:write'))
-                FilledButton(onPressed: () => _open(actions, policies), child: const Text('New role')),
+                FilledButton(onPressed: () => _open(actions, policies), child: Text('New role'.tr)),
               gap(),
               for (final r in roles)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: RowCard(
                     title: '${r['label']}',
-                    lines: [r['is_system'] == true ? 'Built-in' : 'Custom', '${r['description'] ?? ''}'],
+                    lines: [r['is_system'] == true ? 'Built-in'.tr : 'Custom'.tr, '${r['description'] ?? ''}'],
                     onTap: () => _open(actions, policies, r),
                   ),
                 ),
@@ -108,16 +109,16 @@ class _RolePageState extends State<_RolePage> {
   }
 
   String _readOnly(bool mayWrite) {
-    if (widget.role?['key'] == 'owner') return 'The owner role holds everything and cannot be changed.';
-    if (!mayWrite) return 'You may look at roles but not change them.';
-    if (_ids.length > 1) return 'This role is built from several policies, so it cannot be changed here.';
+    if (widget.role?['key'] == 'owner') return 'The owner role holds everything and cannot be changed.'.tr;
+    if (!mayWrite) return 'You may look at roles but not change them.'.tr;
+    if (_ids.length > 1) return 'This role is built from several policies, so it cannot be changed here.'.tr;
     return '';
   }
 
   Future<void> _save() async {
     final label = _label.text.trim();
-    if (label.isEmpty) return snack(context, 'Give the role a name.');
-    if (_ticked.isEmpty) return snack(context, 'Tick at least one thing this role may do.');
+    if (label.isEmpty) return snack(context, 'Give the role a name.'.tr);
+    if (_ticked.isEmpty) return snack(context, 'Tick at least one thing this role may do.'.tr);
     final api = AppScope.of(context).session.api;
     final ok = await guard(context, () async {
       var ids = _ids;
@@ -129,18 +130,18 @@ class _RolePageState extends State<_RolePage> {
       }
       final body = {'label': label, 'description': _note.text.trim().isEmpty ? null : _note.text.trim(), 'policy_ids': ids};
       widget.role == null ? await api.postJson('/iam/roles', body) : await api.putJson('/iam/roles/${widget.role!['id']}', body);
-    }, done: 'Saved');
+    }, done: 'Saved'.tr);
     if (ok && mounted) Navigator.pop(context);
   }
 
   Future<void> _delete() async {
-    if (!await confirm(context, 'Delete role', 'Delete the role ${widget.role!['label']}? Roles people still hold cannot be deleted.',
-            ok: 'Delete') ||
+    if (!await confirm(context, 'Delete role'.tr, 'Delete the role {0}? Roles people still hold cannot be deleted.'.trf([widget.role!['label']]),
+            ok: 'Delete'.tr) ||
         !mounted) {
       return;
     }
     final ApiClient api = AppScope.of(context).session.api;
-    if (await guard(context, () async => await api.deleteJson('/iam/roles/${widget.role!['id']}'), done: 'Deleted') && mounted) {
+    if (await guard(context, () async => await api.deleteJson('/iam/roles/${widget.role!['id']}'), done: 'Deleted'.tr) && mounted) {
       Navigator.pop(context);
     }
   }
@@ -150,13 +151,13 @@ class _RolePageState extends State<_RolePage> {
     final mayWrite = AppScope.of(context).session.can('iam:role:write');
     final why = _readOnly(mayWrite);
     return Screen(
-      title: widget.role == null ? 'New role' : '${widget.role!['label']}',
+      title: widget.role == null ? 'New role'.tr : '${widget.role!['label']}',
       body: ListView(padding: const EdgeInsets.all(16), children: [
         if (why.isNotEmpty) hint(why),
-        TextField(controller: _label, enabled: why.isEmpty, decoration: const InputDecoration(labelText: 'Name')),
+        TextField(controller: _label, enabled: why.isEmpty, decoration: InputDecoration(labelText: 'Name'.tr)),
         gap(),
-        TextField(controller: _note, enabled: why.isEmpty, decoration: const InputDecoration(labelText: 'Note')),
-        heading('What this role may do'),
+        TextField(controller: _note, enabled: why.isEmpty, decoration: InputDecoration(labelText: 'Note'.tr)),
+        heading('What this role may do'.tr),
         for (final g in groupActions(widget.actions).entries)
           ExpansionTile(
             title: Text('${g.key.replaceAll('_', ' ')}  (${g.value.where((a) => _ticked.contains(a['action'])).length}/${g.value.length})'),
@@ -173,9 +174,9 @@ class _RolePageState extends State<_RolePage> {
             ],
           ),
         gap(),
-        if (why.isEmpty) FilledButton(onPressed: _save, child: const Text('Save')),
+        if (why.isEmpty) FilledButton(onPressed: _save, child: Text('Save'.tr)),
         if (mayWrite && widget.role != null && widget.role!['is_system'] != true)
-          OutlinedButton(onPressed: _delete, child: const Text('Delete role')),
+          OutlinedButton(onPressed: _delete, child: Text('Delete role'.tr)),
       ]),
     );
   }

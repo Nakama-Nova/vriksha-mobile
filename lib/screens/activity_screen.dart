@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
+import '../lang.dart';
 
 const _page = 100;
 
@@ -16,12 +17,12 @@ String activityTime(Object? iso) {
 
 /// What became of a request, in words (the desktop's result_text).
 String resultText(int status) {
-  if (status < 400) return 'Done';
+  if (status < 400) return 'Done'.tr;
   return switch (status) {
-    401 => 'Sign-in refused',
-    403 => 'Not allowed',
-    429 => 'Too many tries',
-    _ => status >= 500 ? 'Failed' : 'Refused',
+    401 => 'Sign-in refused'.tr,
+    403 => 'Not allowed'.tr,
+    429 => 'Too many tries'.tr,
+    _ => status >= 500 ? 'Failed'.tr : 'Refused'.tr,
   };
 }
 
@@ -115,18 +116,18 @@ class _ActivityScreenState extends State<ActivityScreen> {
   /// Everything kept about one line.
   void _details(_Data d, Map x) {
     final rows = [
-      ('Time', activityTime(x['at'])),
-      ('Who', _who(d, x)),
-      ('What', '${x['action']}'),
-      ('Result', resultText(numOf(x['status']).toInt())),
-      ('Device', '${x['device_name'] ?? ''}'),
-      ('Place', _where(d, x)),
-      ('Address', '${x['ip'] ?? ''}'),
-      ('Request', '${x['method']} ${x['path']}'),
-      ('On', '${x['target'] ?? ''}'),
-      ('Sent', sentText(x['details'])),
+      ('Time'.tr, activityTime(x['at'])),
+      ('Who'.tr, _who(d, x)),
+      ('What'.tr, '${x['action']}'),
+      ('Result'.tr, resultText(numOf(x['status']).toInt())),
+      ('Device'.tr, '${x['device_name'] ?? ''}'),
+      ('Place'.tr, _where(d, x)),
+      ('Address'.tr, '${x['ip'] ?? ''}'),
+      ('Request'.tr, '${x['method']} ${x['path']}'),
+      ('On'.tr, '${x['target'] ?? ''}'),
+      ('Sent'.tr, sentText(x['details'])),
     ];
-    infoSheet(context, 'Activity line', [
+    infoSheet(context, 'Activity line'.tr, [
       for (final r in rows)
         if (r.$2.isNotEmpty)
           Padding(
@@ -156,7 +157,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Activity',
+        title: 'Activity'.tr,
         body: Loader<_Data>(
           key: ValueKey('${isoDate(_day)}|$_person|$_find'),
           load: _load,
@@ -167,9 +168,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
               DropdownButtonFormField<String?>(
                 initialValue: d.names.containsKey(_person) ? _person : null,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Person'),
+                decoration: InputDecoration(labelText: 'Person'.tr),
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('Everyone')),
+                  DropdownMenuItem(value: null, child: Text('Everyone'.tr)),
                   for (final e in d.names.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
                 ],
                 onChanged: (v) => setState(() => _person = v),
@@ -179,14 +180,14 @@ class _ActivityScreenState extends State<ActivityScreen> {
             TextFormField(
               initialValue: _find,
               textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(labelText: 'Find: sale, delete, a name or a device', prefixIcon: Icon(Icons.search)),
+              decoration: InputDecoration(labelText: 'Find: sale, delete, a name or a device'.tr, prefixIcon: Icon(Icons.search)),
               onFieldSubmitted: (v) => setState(() => _find = v.trim()),
             ),
             gap(),
-            hint('${d.lines.length} line(s)${d.more ? ': the newest first, there are older ones' : ''}  ·  the last 90 days are shown'),
+            hint('{0} line(s){1}  ·  the last 90 days are shown'.trf([d.lines.length, d.more ? ': the newest first, there are older ones'.tr : ''])),
             gap(),
             for (final x in d.lines) _row(d, x),
-            if (d.more) OutlinedButton(onPressed: _busy ? null : () => _older(d), child: const Text('Load older lines')),
+            if (d.more) OutlinedButton(onPressed: _busy ? null : () => _older(d), child: Text('Load older lines'.tr)),
           ]),
         ),
       );

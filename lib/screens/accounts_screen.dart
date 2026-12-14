@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
+import '../lang.dart';
 
 // Accounts: the finance ledger, as the desktop's ui/finance_screen.py and journal_dialog.py.
 // Records post to the books by themselves. Only the owner changes them by hand: a new entry
@@ -12,23 +13,23 @@ const _write = 'finance:ledger:write';
 const _balanceRight = 'finance:balance_sheet:read';
 const _page = 50; // entries fetched at a time
 
-const _periodChoices = [
-  ('This month', 'month'),
-  ('Last month', 'last'),
-  ('This financial year', 'year'),
-  ('All time', 'all'),
-  ('Pick dates', 'custom'),
+List<(String, String)> get _periodChoices => [
+  ('This month'.tr, 'month'),
+  ('Last month'.tr, 'last'),
+  ('This financial year'.tr, 'year'),
+  ('All time'.tr, 'all'),
+  ('Pick dates'.tr, 'custom'),
 ];
-const _kinds = [('All', ''), ('Typed in', 'manual'), ('Posted by the app', 'posting'), ('Reversals', 'reversal')];
-const _kindWords = {'manual': 'Typed in', 'posting': 'Posted by the app', 'reversal': 'Reversal'};
-const _sourceWords = {
-  'sale': 'Sale',
-  'order_payment': 'Order payment',
-  'purchase': 'Purchase',
-  'expense': 'Expense',
-  'wage': 'Wages',
-  'advance': 'Staff advance',
-  'machine': 'Machine',
+List<(String, String)> get _kinds => [('All'.tr, ''), ('Typed in'.tr, 'manual'), ('Posted by the app'.tr, 'posting'), ('Reversals'.tr, 'reversal')];
+Map<String, String> get _kindWords => {'manual': 'Typed in'.tr, 'posting': 'Posted by the app'.tr, 'reversal': 'Reversal'.tr};
+Map<String, String> get _sourceWords => {
+  'sale': 'Sale'.tr,
+  'order_payment': 'Order payment'.tr,
+  'purchase': 'Purchase'.tr,
+  'expense': 'Expense'.tr,
+  'wage': 'Wages'.tr,
+  'advance': 'Staff advance'.tr,
+  'machine': 'Machine'.tr,
 };
 
 /// (from, to) for a preset; (null, null) is all time. The financial year runs April to March.
@@ -51,18 +52,18 @@ String sourceWords(Map entry) {
   var ok = true;
   if (recon != null) {
     if (recon['agrees'] == true) {
-      parts.add('The ledger agrees with the profit report.');
+      parts.add('The ledger agrees with the profit report.'.tr);
     } else {
       ok = false;
       final waiting = numOf(recon['to_post']).round(), changed = numOf(recon['to_reverse']).round();
       final bits = [
-        if (waiting > 0) '$waiting record${waiting == 1 ? '' : 's'} not in the ledger yet',
-        if (changed > 0) '$changed changed since posting',
+        if (waiting > 0) waiting == 1 ? '1 record not in the ledger yet'.tr : '{0} records not in the ledger yet'.trf([waiting]),
+        if (changed > 0) '{0} changed since posting'.trf([changed]),
       ];
-      parts.add('The ledger and the profit report differ${bits.isEmpty ? '' : ' (${bits.join(', ')})'}. The owner can post the records.');
+      parts.add('The ledger and the profit report differ{0}. The owner can post the records.'.trf([bits.isEmpty ? '' : ' (${bits.join(', ')})']));
     }
   }
-  if (closing?['closed_through'] != null) parts.add('Books are closed through ${showDate(closing!['closed_through'])}.');
+  if (closing?['closed_through'] != null) parts.add('Books are closed through {0}.'.trf([showDate(closing!['closed_through'])]));
   return (parts.join('  '), ok);
 }
 
@@ -79,24 +80,24 @@ bool _used(Map l) => l['account'] != null || numOf(l['debit']) != 0 || numOf(l['
 
 String journalSums(List<Map> lines) {
   final (d, c) = journalPaise(lines);
-  final both = 'Debits ${rupees(d / 100)}  ·  Credits ${rupees(c / 100)}';
-  if (d == c) return d > 0 ? '$both  ·  Balanced' : 'Enter the amounts.';
-  return '$both  ·  ${rupees((d - c).abs() / 100)} ${d > c ? 'more debit' : 'more credit'} than the other side';
+  final both = 'Debits {0}  ·  Credits {1}'.trf([rupees(d / 100), rupees(c / 100)]);
+  if (d == c) return d > 0 ? '{0}  ·  Balanced'.trf([both]) : 'Enter the amounts.'.tr;
+  return '{0}  ·  {1} {2} than the other side'.trf([both, rupees((d - c).abs() / 100), d > c ? 'more debit'.tr : 'more credit'.tr]);
 }
 
 String? journalProblem(String memo, List<Map> lines, {bool editing = false, String why = ''}) {
-  if (memo.trim().length < 3) return 'Say what this entry is, in a few words.';
+  if (memo.trim().length < 3) return 'Say what this entry is, in a few words.'.tr;
   final used = lines.where(_used).toList();
-  if (used.length < 2) return 'An entry needs at least two lines.';
+  if (used.length < 2) return 'An entry needs at least two lines.'.tr;
   for (final l in used) {
-    if (l['account'] == null) return 'Choose an account on every line.';
+    if (l['account'] == null) return 'Choose an account on every line.'.tr;
     final debit = numOf(l['debit']), credit = numOf(l['credit']);
-    if (debit < 0 || credit < 0) return 'Amounts cannot be negative.';
-    if ((debit > 0) == (credit > 0)) return 'Each line is either a debit or a credit: fill in one of them.';
+    if (debit < 0 || credit < 0) return 'Amounts cannot be negative.'.tr;
+    if ((debit > 0) == (credit > 0)) return 'Each line is either a debit or a credit: fill in one of them.'.tr;
   }
   final (d, c) = journalPaise(lines);
-  if (d != c) return 'Debits and credits must be equal.';
-  if (editing && why.trim().length < 3) return 'Say why it is being corrected.';
+  if (d != c) return 'Debits and credits must be equal.'.tr;
+  if (editing && why.trim().length < 3) return 'Say why it is being corrected.'.tr;
   return null;
 }
 
@@ -190,7 +191,7 @@ class _JournalEntryPageState extends State<JournalEntryPage> {
         await api.postJson('/finance/journal', body);
       }
       if (!mounted) return;
-      snack(context, 'Saved. The books are updated.');
+      snack(context, 'Saved. The books are updated.'.tr);
       Navigator.pop(context, true);
     } on ApiException catch (e) {
       if (mounted) {
@@ -221,7 +222,7 @@ class _JournalEntryPageState extends State<JournalEntryPage> {
                 child: DropdownButtonFormField<String>(
                   initialValue: _accounts.any((a) => a['code'] == l.account) ? l.account : null,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Account'),
+                  decoration: InputDecoration(labelText: 'Account'.tr),
                   items: [
                     for (final a in _accounts)
                       DropdownMenuItem(
@@ -233,14 +234,14 @@ class _JournalEntryPageState extends State<JournalEntryPage> {
               if (_lines.length > 2)
                 IconButton(
                   icon: const Icon(Icons.close),
-                  tooltip: 'Remove this line',
+                  tooltip: 'Remove this line'.tr,
                   onPressed: () => setState(() => _lines.remove(l)),
                 ),
             ]),
             gap(),
-            Row(children: [_amount(l.debit, 'Debit (money in)'), const SizedBox(width: 10), _amount(l.credit, 'Credit (money out)')]),
+            Row(children: [_amount(l.debit, 'Debit (money in)'.tr), const SizedBox(width: 10), _amount(l.credit, 'Credit (money out)'.tr)]),
             gap(),
-            TextField(controller: l.note, decoration: const InputDecoration(labelText: 'Note (optional)')),
+            TextField(controller: l.note, decoration: InputDecoration(labelText: 'Note (optional)'.tr)),
           ]),
         ),
       );
@@ -250,7 +251,7 @@ class _JournalEntryPageState extends State<JournalEntryPage> {
     final lines = [for (final l in _lines) l.values];
     final (d, c) = journalPaise(lines);
     return Screen(
-      title: widget.entry == null ? 'New journal entry' : 'Correct the entry',
+      title: widget.entry == null ? 'New journal entry'.tr : 'Correct the entry'.tr,
       body: ListView(padding: const EdgeInsets.all(16), children: [
         OutlinedButton.icon(
           icon: const Icon(Icons.calendar_today, size: 16),
@@ -265,23 +266,23 @@ class _JournalEntryPageState extends State<JournalEntryPage> {
         gap(),
         TextField(
           controller: _memo,
-          decoration: const InputDecoration(labelText: 'What happened', hintText: 'e.g. Opening balances on 1 April'),
+          decoration: InputDecoration(labelText: 'What happened'.tr, hintText: 'e.g. Opening balances on 1 April'.tr),
         ),
         gap(),
         for (final l in _lines) _lineCard(l),
         TextButton.icon(
           icon: const Icon(Icons.add),
-          label: const Text('Add a line'),
+          label: Text('Add a line'.tr),
           onPressed: () => setState(() => _lines.add(_Line())),
         ),
         Text(journalSums(lines), style: TextStyle(fontWeight: FontWeight.w600, color: d == c && d > 0 ? okGreen : brandBrown)),
         if (widget.entry != null) ...[
           gap(),
-          TextField(controller: _why, decoration: const InputDecoration(labelText: 'Why is it being corrected? (kept on record)')),
+          TextField(controller: _why, decoration: InputDecoration(labelText: 'Why is it being corrected? (kept on record)'.tr)),
         ],
         if (_problem != null) ...[gap(), Text(_problem!, style: const TextStyle(color: badRed))],
         gap(14),
-        FilledButton(onPressed: _busy ? null : _save, child: const Text('Save')),
+        FilledButton(onPressed: _busy ? null : _save, child: Text('Save'.tr)),
       ]),
     );
   }
@@ -365,10 +366,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
   Future<void> _periodChosen(String key) async {
     var range = accountsRange(key);
     if (key == 'custom') {
-      final v = await showForm(context, 'Pick dates', [
-        F('from', 'From', kind: K.date, initial: _range.$1),
-        F('to', 'To', kind: K.date, initial: _range.$2),
-      ], ok: 'Show', check: (v) => '${v['from']}'.compareTo('${v['to']}') > 0 ? 'From is after To.' : null);
+      final v = await showForm(context, 'Pick dates'.tr, [
+        F('from', 'From'.tr, kind: K.date, initial: _range.$1),
+        F('to', 'To'.tr, kind: K.date, initial: _range.$2),
+      ], ok: 'Show'.tr, check: (v) => '${v['from']}'.compareTo('${v['to']}') > 0 ? 'From is after To.'.tr : null);
       if (v == null || !mounted) return;
       range = ('${v['from']}', '${v['to']}');
     }
@@ -381,47 +382,47 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
   List<Widget> _report(String title, List rows, [Object? total]) => [
         heading(title),
-        if (rows.isEmpty) hint('Nothing in this period.'),
+        if (rows.isEmpty) hint('Nothing in this period.'.tr),
         for (final r in rows) kv('${r['name']}', rupees(r['amount'])),
-        if (total != null) kv('Total', rupees(total), color: brandBrown),
+        if (total != null) kv('Total'.tr, rupees(total), color: brandBrown),
       ];
 
   List<Widget> _profitAndLoss(Map p) {
     final income = numOf(p['total_income']), expenses = numOf(p['total_expenses']), net = numOf(p['net_profit']);
     return [
       metricGrid([
-        Metric('Income', rupees(income)),
-        Metric('Expenses', rupees(expenses)),
-        Metric(net < 0 ? 'Loss' : 'Net profit', rupees(net), color: net < 0 ? badRed : okGreen),
+        Metric('Income'.tr, rupees(income)),
+        Metric('Expenses'.tr, rupees(expenses)),
+        Metric(net < 0 ? 'Loss'.tr : 'Net profit'.tr, rupees(net), color: net < 0 ? badRed : okGreen),
       ]),
       gap(),
       hint(income > 0
-          ? 'Expenses are ${(expenses / income * 100).round()}% of income'
-          : (expenses == 0 ? 'No income in this period' : 'Expenses and no income in this period')),
-      ..._report('Income', p['income'] as List? ?? const []),
-      ..._report('Expenses', p['expenses'] as List? ?? const []),
+          ? 'Expenses are {0}% of income'.trf([(expenses / income * 100).round()])
+          : (expenses == 0 ? 'No income in this period'.tr : 'Expenses and no income in this period'.tr)),
+      ..._report('Income'.tr, p['income'] as List? ?? const []),
+      ..._report('Expenses'.tr, p['expenses'] as List? ?? const []),
     ];
   }
 
   List<Widget> _balanceSheet(Map b) => [
         Text(
-          'As of ${showDate(b['as_of'])}. ${b['balanced'] == true ? 'Assets equal liabilities plus worth.' : 'The sheet does not balance: assets differ from liabilities plus worth.'}',
+          'As of {0}. {1}'.trf([showDate(b['as_of']), b['balanced'] == true ? 'Assets equal liabilities plus worth.'.tr : 'The sheet does not balance: assets differ from liabilities plus worth.'.tr]),
           style: TextStyle(color: b['balanced'] == true ? okGreen : badRed, fontWeight: FontWeight.w600),
         ),
-        ..._report('What the business has', b['assets'] as List? ?? const [], b['total_assets']),
-        ..._report('What it owes', b['liabilities'] as List? ?? const [], b['total_liabilities']),
+        ..._report('What the business has'.tr, b['assets'] as List? ?? const [], b['total_assets']),
+        ..._report('What it owes'.tr, b['liabilities'] as List? ?? const [], b['total_liabilities']),
         ..._report(
-            'What it is worth',
+            'What it is worth'.tr,
             [
               ...b['equity'] as List? ?? const [],
-              {'name': 'Profit so far (not yet in equity)', 'amount': b['profit_so_far']},
+              {'name': 'Profit so far (not yet in equity)'.tr, 'amount': b['profit_so_far']},
             ],
             b['total_equity']),
       ];
 
   List<Widget> _trialBalance(Map t) => [
         Text(
-          'As of ${showDate(t['as_of'])}: debits ${rupees(t['debit_balance_total'])} · credits ${rupees(t['credit_balance_total'])} · ${t['balanced'] == true ? 'balanced' : 'NOT balanced'}',
+          'As of {0}: debits {1} · credits {2} · {3}'.trf([showDate(t['as_of']), rupees(t['debit_balance_total']), rupees(t['credit_balance_total']), t['balanced'] == true ? 'balanced' : 'NOT balanced'.tr]),
           style: TextStyle(color: t['balanced'] == true ? okGreen : badRed, fontWeight: FontWeight.w600),
         ),
         gap(),
@@ -429,7 +430,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           RowCard(
             title: '${r['name']}',
             lines: ['${r['code']} · ${r['type']}'],
-            trailing: Text(numOf(r['debit_balance']) != 0 ? 'Dr ${rupees(r['debit_balance'])}' : 'Cr ${rupees(r['credit_balance'])}'),
+            trailing: Text(numOf(r['debit_balance']) != 0 ? 'Dr {0}'.trf([rupees(r['debit_balance'])]) : 'Cr {0}'.trf([rupees(r['credit_balance'])])),
           ),
       ];
 
@@ -438,11 +439,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
   }
 
   Future<void> _reverse(Map entry) async {
-    final why = await askWhy(context, 'Reverse entry', 'Why is it being reversed?');
+    final why = await askWhy(context, 'Reverse entry'.tr, 'Why is it being reversed?'.tr);
     if (why == null || !mounted) return;
     final api = AppScope.of(context).session.api;
     await guard(context, () => api.postJson('/finance/entries/${entry['id']}/reverse', {'reason': why}),
-        done: 'Saved. The books are updated.');
+        done: 'Saved. The books are updated.'.tr);
     _reload();
   }
 
@@ -451,16 +452,16 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final mayChange = AppScope.of(context).session.can(_write) && e['kind'] == 'manual' && e['reversed_by'] == null;
     return infoSheet(context, '${e['memo']}', [
       hint({showDate(e['entry_date']), _kindWords[e['kind']] ?? '${e['kind']}', sourceWords(e)}.where((x) => x.isNotEmpty).join('  ·  ')),
-      if (e['reversed_by'] != null) hint('This entry was reversed: a later entry cancels it.'),
-      if (e['reverses_id'] != null) hint('This entry reverses an earlier one.'),
+      if (e['reversed_by'] != null) hint('This entry was reversed: a later entry cancels it.'.tr),
+      if (e['reverses_id'] != null) hint('This entry reverses an earlier one.'.tr),
       gap(),
       for (final l in e['lines'] as List) ...[
         kv('${l['account']}  ${l['account_name']}',
-            numOf(l['debit']) != 0 ? 'Dr ${rupees(l['debit'])}' : 'Cr ${rupees(l['credit'])}'),
+            numOf(l['debit']) != 0 ? 'Dr {0}'.trf([rupees(l['debit'])]) : 'Cr {0}'.trf([rupees(l['credit'])])),
         if (l['note'] != null) hint('${l['note']}'),
       ],
       gap(),
-      kv('Amount moved', rupees(e['total'])),
+      kv('Amount moved'.tr, rupees(e['total'])),
       if (mayChange) ...[
         gap(14),
         Builder(
@@ -471,7 +472,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   Navigator.pop(sheet);
                   _writeEntry(accounts, e);
                 },
-                child: const Text('Correct'),
+                child: Text('Correct'.tr),
               ),
             ),
             const SizedBox(width: 12),
@@ -481,7 +482,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   Navigator.pop(sheet);
                   _reverse(e);
                 },
-                child: const Text('Reverse'),
+                child: Text('Reverse'.tr),
               ),
             ),
           ]),
@@ -494,19 +495,19 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final q = _search.toLowerCase();
     final shown = entries.where((e) => '${e['memo']} ${sourceWords(e)}'.toLowerCase().contains(q)).toList();
     return [
-      if (shown.isEmpty) hint('No entries.'),
+      if (shown.isEmpty) hint('No entries.'.tr),
       for (final e in shown)
         RowCard(
           title: '${e['memo']}',
           lines: [
             '${showDate(e['entry_date'])} · ${sourceWords(e)}',
-            if (e['reversed_by'] != null) 'Reversed' else if (e['reverses_id'] != null) 'Reversal',
+            if (e['reversed_by'] != null) 'Reversed'.tr else if (e['reverses_id'] != null) 'Reversal'.tr,
           ],
           trailing: Text(rupees(e['total'])),
           onTap: () => _openEntry(e, accounts),
         ),
       if (entries.length >= _pages * _page)
-        OutlinedButton(onPressed: () => setState(() => _pages++), child: const Text('Show more entries')),
+        OutlinedButton(onPressed: () => setState(() => _pages++), child: Text('Show more entries'.tr)),
     ];
   }
 
@@ -517,19 +518,19 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final ledger = l;
     if (ledger == null || !mounted) return;
     await infoSheet(context, '${ledger['code']}  ${ledger['name']}', [
-      hint('${ledger['date_from'] == null ? 'the beginning' : showDate(ledger['date_from'])} to ${ledger['date_to'] == null ? 'today' : showDate(ledger['date_to'])}'),
-      kv('Opening balance', rupees(ledger['opening_balance'])),
+      hint('{0} to {1}'.trf([ledger['date_from'] == null ? 'the beginning'.tr : showDate(ledger['date_from']), ledger['date_to'] == null ? 'today' : showDate(ledger['date_to'])])),
+      kv('Opening balance'.tr, rupees(ledger['opening_balance'])),
       gap(),
       for (final x in ledger['lines'] as List)
         RowCard(
           title: '${x['memo']}',
           lines: [
             showDate(x['entry_date']),
-            numOf(x['debit']) != 0 ? 'Debit ${rupees(x['debit'])}' : 'Credit ${rupees(x['credit'])}',
+            numOf(x['debit']) != 0 ? 'Debit {0}'.trf([rupees(x['debit'])]) : 'Credit {0}'.trf([rupees(x['credit'])]),
           ],
           trailing: Text(rupees(x['balance'])),
         ),
-      kv('Closing balance', rupees(ledger['closing_balance']), color: brandBrown),
+      kv('Closing balance'.tr, rupees(ledger['closing_balance']), color: brandBrown),
     ]);
   }
 
@@ -538,7 +539,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
     return [
       for (final a in accounts.where((a) => '${a['code']} ${a['name']}'.toLowerCase().contains(q)))
         RowCard(
-          title: '${a['name']}${a['is_active'] == false ? '  (switched off)' : ''}',
+          title: '${a['name']}${a['is_active'] == false ? '  (switched off)'.tr : ''}',
           lines: ['${a['code']} · ${a['type']}'],
           trailing: Text(balances.containsKey(a['code']) ? rupees(balances[a['code']]) : ''),
           onTap: () => _openLedger(a),
@@ -550,17 +551,17 @@ class _AccountsScreenState extends State<AccountsScreen> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context).session;
     final views = [
-      ('Profit and loss', 'pnl'),
-      if (s.can(_balanceRight)) ('Balance sheet', 'balance'),
-      ('Trial balance', 'trial'),
-      ('Entries', 'entries'),
-      ('Accounts', 'accounts'),
+      ('Profit and loss'.tr, 'pnl'),
+      if (s.can(_balanceRight)) ('Balance sheet'.tr, 'balance'),
+      ('Trial balance'.tr, 'trial'),
+      ('Entries'.tr, 'entries'),
+      ('Accounts'.tr, 'accounts'),
     ];
     return Screen(
-      title: 'Accounts',
-      subtitle: 'The books',
+      title: 'Accounts'.tr,
+      subtitle: 'The books'.tr,
       fab: _view == 'entries' && s.can(_write)
-          ? addFab('New entry', () async {
+          ? addFab('New entry'.tr, () async {
               var accounts = <Map>[];
               await guard(context, () async => accounts = (await s.api.getJson('/finance/accounts') as List).cast<Map>());
               if (accounts.isNotEmpty && mounted) await _writeEntry(accounts);
@@ -570,11 +571,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            DropdownButtonFormField<String>(
+            DropdownButtonFormField<String>(isExpanded: true, 
               key: ValueKey(_period),
               initialValue: _period,
               decoration: InputDecoration(
-                  labelText: _period == 'custom' ? '${showDate(_range.$1)} to ${showDate(_range.$2)}' : 'Period'),
+                  labelText: _period == 'custom' ? '{0} to {1}'.trf([showDate(_range.$1), showDate(_range.$2)]) : 'Period'.tr),
               items: [for (final p in _periodChoices) DropdownMenuItem(value: p.$2, child: Text(p.$1))],
               onChanged: (v) => v == null ? null : _periodChosen(v),
             ),
@@ -611,7 +612,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
               gap(8),
               KeyedSubtree(
                 key: ValueKey(_view),
-                child: searchBox((v) => setState(() => _search = v), _view == 'entries' ? 'Search what happened' : 'Search by code or name'),
+                child: searchBox((v) => setState(() => _search = v), _view == 'entries' ? 'Search what happened'.tr : 'Search by code or name'.tr),
               ),
             ],
           ]),

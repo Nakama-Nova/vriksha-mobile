@@ -9,25 +9,26 @@ import '../theme.dart';
 import '../whatsapp.dart';
 import 'expenses_screen.dart' show payMethods, methodWord;
 import 'letters_screen.dart' show issueLetter;
+import '../lang.dart';
 
 // The stages, the one forward step from each and who may do what are the desktop's
 // (ui/orders_screen.py and services/orders_service.py); the server enforces the rules.
-const orderStatuses = <(String, String)>[
-  ('New', 'draft'),
-  ('Confirmed', 'confirmed'),
-  ('In production', 'in_production'),
-  ('Ready', 'ready'),
-  ('Delivered', 'delivered'),
-  ('Cancelled', 'cancelled'),
+List<(String, String)> get orderStatuses => <(String, String)>[
+  ('New'.tr, 'draft'),
+  ('Confirmed'.tr, 'confirmed'),
+  ('In production'.tr, 'in_production'),
+  ('Ready'.tr, 'ready'),
+  ('Delivered'.tr, 'delivered'),
+  ('Cancelled'.tr, 'cancelled'),
 ];
 const _open = ['draft', 'confirmed', 'in_production', 'ready'];
 // an order can be billed from the moment it is confirmed with the customer
 const _billable = ['confirmed', 'in_production', 'ready', 'delivered'];
-const _nextStep = <String, (String, String)>{
-  'draft': ('confirmed', 'Confirm order'),
-  'confirmed': ('in_production', 'Start work'),
-  'in_production': ('ready', 'Mark ready'),
-  'ready': ('delivered', 'Mark delivered'),
+Map<String, (String, String)> get _nextStep => <String, (String, String)>{
+  'draft': ('confirmed', 'Confirm order'.tr),
+  'confirmed': ('in_production', 'Start work'.tr),
+  'in_production': ('ready', 'Mark ready'.tr),
+  'ready': ('delivered', 'Mark delivered'.tr),
 };
 
 String statusWord(Object? s) => orderStatuses.where((x) => x.$2 == s).map((x) => x.$1).firstOrNull ?? '$s';
@@ -60,9 +61,9 @@ String itemsSummary(Map o) {
   final items = (o['items'] as List?) ?? const [];
   if (items.isEmpty) return '';
   final first = items.first as Map;
-  final name = '${first['item_name'] ?? 'Catalogue piece'}';
+  final name = '${first['item_name'] ?? 'Catalogue piece'.tr}';
   final qty = numOf(first['quantity']);
-  return '${qty > 1 ? '$qty × ' : ''}$name${items.length > 1 ? '  +${items.length - 1} more' : ''}';
+  return '${qty > 1 ? '$qty × ' : ''}$name${items.length > 1 ? '  +{0} more'.trf([items.length - 1]) : ''}';
 }
 
 /// Days until the promised date; below zero is late.
@@ -73,8 +74,8 @@ int daysLeft(Map o, [DateTime? today]) {
 }
 
 String dueWords(int left) {
-  if (left < 0) return '${-left} day${left < -1 ? 's' : ''} late';
-  return left == 0 ? 'today' : left == 1 ? 'tomorrow' : 'in $left days';
+  if (left < 0) return left == -1 ? '1 day late'.tr : '{0} days late'.trf([-left]);
+  return left == 0 ? 'today'.tr : left == 1 ? 'tomorrow'.tr : 'in {0} days'.trf([left]);
 }
 
 /// Orders not yet delivered that are late or promised within a week, soonest first.
@@ -140,14 +141,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Orders',
-        fab: addFab('New order', _new),
+        title: 'Orders'.tr,
+        fab: addFab('New order'.tr, _new),
         body: Loader<List>(
           key: ValueKey('$_gen$_status$_source$_search'),
           load: _load,
           builder: (c, rows, reload) => ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
             TextField(
-              decoration: const InputDecoration(labelText: 'Search order, name or phone', prefixIcon: Icon(Icons.search)),
+              decoration: InputDecoration(labelText: 'Search order, name or phone'.tr, prefixIcon: Icon(Icons.search)),
               onChanged: (v) {
                 _debounce?.cancel();
                 _debounce = Timer(const Duration(milliseconds: 400), () {
@@ -161,11 +162,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 child: DropdownButtonFormField<String>(
                   initialValue: _status,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Show'),
+                  decoration: InputDecoration(labelText: 'Show'.tr),
                   items: [
-                    const DropdownMenuItem(value: 'open', child: Text('Open orders')),
-                    const DropdownMenuItem(value: 'due', child: Text('Late and due this week')),
-                    const DropdownMenuItem(value: 'all', child: Text('All orders')),
+                    DropdownMenuItem(value: 'open', child: Text('Open orders'.tr)),
+                    DropdownMenuItem(value: 'due', child: Text('Late and due this week'.tr)),
+                    DropdownMenuItem(value: 'all', child: Text('All orders'.tr)),
                     for (final (label, value) in orderStatuses) DropdownMenuItem(value: value, child: Text(label)),
                   ],
                   onChanged: (v) => setState(() => _status = v ?? 'open'),
@@ -176,26 +177,26 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 child: DropdownButtonFormField<String?>(
                   initialValue: _source,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'From'),
-                  items: const [
-                    DropdownMenuItem(value: null, child: Text('Shop and website')),
-                    DropdownMenuItem(value: 'pos', child: Text('Shop only')),
-                    DropdownMenuItem(value: 'web', child: Text('Website only')),
+                  decoration: InputDecoration(labelText: 'From'.tr),
+                  items: [
+                    DropdownMenuItem(value: null, child: Text('Shop and website'.tr)),
+                    DropdownMenuItem(value: 'pos', child: Text('Shop only'.tr)),
+                    DropdownMenuItem(value: 'web', child: Text('Website only'.tr)),
                   ],
                   onChanged: (v) => setState(() => _source = v),
                 ),
               ),
             ]),
             gap(12),
-            if (rows.isEmpty) hint(_status == 'due' ? 'Nothing is late or due this week.' : 'No orders here.'),
+            if (rows.isEmpty) hint(_status == 'due' ? 'Nothing is late or due this week.'.tr : 'No orders here.'.tr),
             for (final o in rows) _card(o as Map),
-            if (_status != 'due' && rows.length >= 100) hint('The newest 100.'),
+            if (_status != 'due' && rows.length >= 100) hint('The newest 100.'.tr),
           ]),
         ),
       );
 
   Widget _card(Map o) {
-    var customer = '${o['customer_name'] ?? 'Walk-in'}';
+    var customer = '${o['customer_name'] ?? 'Walk-in'.tr}';
     if (o['customer_phone'] != null) customer += '  ·  ${o['customer_phone']}';
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -204,9 +205,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
         lines: [
           customer,
           itemsSummary(o),
-          '${rupees(amountOf(o))} · paid ${rupees(o['advance_paid'])} · due ${rupees(o['balance_due'])}'
-              '${o['expected_delivery'] != null ? ' · promised ${o['expected_delivery']}' : ''}'
-              '${_status == 'due' ? ' (${dueWords(daysLeft(o))})' : ''}',
+          '{0} · paid {1} · due {2}'
+              '{3}'
+              '{4}'.trf([rupees(amountOf(o)), rupees(o['advance_paid']), rupees(o['balance_due']), o['expected_delivery'] != null ? ' · promised {0}'.trf([o['expected_delivery']]) : '', _status == 'due' ? ' (${dueWords(daysLeft(o))})' : '']),
         ],
         trailing: Text(statusWord(o['status']),
             style: TextStyle(color: statusColour(o['status']), fontWeight: FontWeight.w600, fontSize: 12)),
@@ -244,34 +245,34 @@ class _OrderPageState extends State<OrderPage> {
     final step = _nextStep['${_o['status']}'];
     if (step == null) return;
     if (step.$1 == 'delivered' && _due > 0) {
-      final ok = await confirm(context, 'Balance still due',
-          '${rupees(_due)} is still due on ${_o['order_number']}. Mark it delivered anyway?');
+      final ok = await confirm(context, 'Balance still due'.tr,
+          '{0} is still due on {1}. Mark it delivered anyway?'.trf([rupees(_due), _o['order_number']]));
       if (!ok || !mounted) return;
     }
     await _change(() => _api.patchJson('/orders/$_id/status', {'status': step.$1}), statusWord(step.$1));
   }
 
   Future<void> _cancel() async {
-    final v = await showForm(context, 'Cancel ${_o['order_number']}',
-        [F('reason', 'Why is it cancelled?', required: true)], ok: 'Cancel order');
+    final v = await showForm(context, 'Cancel {0}'.trf([_o['order_number']]),
+        [F('reason', 'Why is it cancelled?'.tr, required: true)], ok: 'Cancel order'.tr);
     if (v == null || !mounted) return;
     final reason = '${v['reason']}'.trim();
-    if (reason.length < 3) return snack(context, 'Please give a short reason.');
+    if (reason.length < 3) return snack(context, 'Please give a short reason.'.tr);
     final notes = '${_o['notes'] ?? ''}\nCancelled: $reason'.trim();
-    await _change(() => _api.patchJson('/orders/$_id/status', {'status': 'cancelled', 'notes': notes}), 'Order cancelled');
+    await _change(() => _api.patchJson('/orders/$_id/status', {'status': 'cancelled', 'notes': notes}), 'Order cancelled'.tr);
   }
 
   Future<void> _pay() async {
-    final v = await showForm(context, 'Payment for ${_o['order_number']}', [
-      F('amount', 'Amount', kind: K.money, required: true, initial: _due > 0 ? _due : null, hint: 'Due ${rupees(_due)}'),
-      F('method', 'How paid', kind: K.choice, choices: payMethods, initial: 'cash'),
-      F('reference', 'Reference', hint: 'UPI or cheque number (optional)'),
-      F('note', 'Note', hint: 'e.g. advance, second instalment'),
-      F('paid_on', 'Date', kind: K.date, initial: isoDate(DateTime.now())),
-    ], ok: 'Record payment');
+    final v = await showForm(context, 'Payment for {0}'.trf([_o['order_number']]), [
+      F('amount', 'Amount'.tr, kind: K.money, required: true, initial: _due > 0 ? _due : null, hint: 'Due {0}'.trf([rupees(_due)])),
+      F('method', 'How paid'.tr, kind: K.choice, choices: payMethods, initial: 'cash'),
+      F('reference', 'Reference'.tr, hint: 'UPI or cheque number (optional)'.tr),
+      F('note', 'Note'.tr, hint: 'e.g. advance, second instalment'.tr),
+      F('paid_on', 'Date'.tr, kind: K.date, initial: isoDate(DateTime.now())),
+    ], ok: 'Record payment'.tr);
     if (v == null || !mounted) return;
     final amount = (v['amount'] as double);
-    if (_due > 0 && amount > _due + 0.001) return snack(context, 'That is more than the ${rupees(_due)} due.');
+    if (_due > 0 && amount > _due + 0.001) return snack(context, 'That is more than the {0} due.'.trf([rupees(_due)]));
     await _change(
         () => _api.postJson('/orders/$_id/payments', {
               'amount': double.parse(amount.toStringAsFixed(2)),
@@ -280,16 +281,16 @@ class _OrderPageState extends State<OrderPage> {
               'note': v['note'],
               'paid_on': v['paid_on'],
             }),
-        'Payment recorded');
+        'Payment recorded'.tr);
   }
 
   Future<void> _edit() async {
     final o = _o;
-    final v = await showForm(context, 'Edit ${o['order_number']}', [
-      F('estimated_amount', 'Estimate', kind: K.money, initial: o['estimated_amount']),
-      F('final_amount', 'Final amount', kind: K.money, initial: o['final_amount'], hint: 'The agreed price once finished; empty = use the estimate'),
-      F('expected_delivery', 'Promised delivery date', kind: K.optDate, initial: o['expected_delivery']),
-      F('notes', 'Notes', kind: K.multiline, initial: o['notes']),
+    final v = await showForm(context, 'Edit {0}'.trf([o['order_number']]), [
+      F('estimated_amount', 'Estimate'.tr, kind: K.money, initial: o['estimated_amount']),
+      F('final_amount', 'Final amount'.tr, kind: K.money, initial: o['final_amount'], hint: 'The agreed price once finished; empty = use the estimate'.tr),
+      F('expected_delivery', 'Promised delivery date'.tr, kind: K.optDate, initial: o['expected_delivery']),
+      F('notes', 'Notes'.tr, kind: K.multiline, initial: o['notes']),
     ]);
     if (v == null || !mounted) return;
     double r2(Object? x) => double.parse(numOf(x).toStringAsFixed(2));
@@ -301,24 +302,24 @@ class _OrderPageState extends State<OrderPage> {
     if (notes != '${o['notes'] ?? ''}') changes['notes'] = notes;
     final paid = numOf(o['advance_paid']);
     if (r2(v['final_amount']) > 0 && r2(v['final_amount']) < paid) {
-      return snack(context, 'The final amount is less than the ${rupees(paid)} already paid.');
+      return snack(context, 'The final amount is less than the {0} already paid.'.trf([rupees(paid)]));
     }
     if (changes.isEmpty) return;
-    await _change(() => _api.patchJson('/orders/$_id', changes), 'Saved');
+    await _change(() => _api.patchJson('/orders/$_id', changes), 'Saved'.tr);
   }
 
   Future<void> _bill() async {
     final billed = _o['invoice_number'];
     if (billed != null) {
-      return snack(context, 'Bill $billed. Find it in Bill History.');
+      return snack(context, 'Bill {0}. Find it in Bill History.'.trf([billed]));
     }
     final ok = await confirm(
         context,
-        'Create the bill',
-        'Make the bill for ${_o['order_number']}: ${rupees(amountOf(_o))}?\n\n'
-            'Stock is taken off for catalogue pieces, and what the customer has already paid (${rupees(_o['advance_paid'])}) '
-            'is carried onto the bill. The amount can no longer be changed afterwards.',
-        ok: 'Create bill');
+        'Create the bill'.tr,
+        'Make the bill for {0}: {1}?\n\n'
+            'Stock is taken off for catalogue pieces, and what the customer has already paid ({2}) '
+            'is carried onto the bill. The amount can no longer be changed afterwards.'.trf([_o['order_number'], rupees(amountOf(_o)), rupees(_o['advance_paid'])]),
+        ok: 'Create bill'.tr);
     if (!ok || !mounted) return;
     Future<dynamic> make(bool allowNegative) =>
         _api.postJson('/orders/$_id/invoice', {'allow_negative_stock': allowNegative});
@@ -331,10 +332,10 @@ class _OrderPageState extends State<OrderPage> {
         if (!mounted) return;
         final again = await confirm(
             context,
-            'Not enough in stock',
-            '${e.message}\n\nBill it anyway? Use this when the pieces have already left the workshop; '
-                'the stock count will go below zero until it is corrected.',
-            ok: 'Bill it');
+            'Not enough in stock'.tr,
+            '{0}\n\nBill it anyway? Use this when the pieces have already left the workshop; '
+                'the stock count will go below zero until it is corrected.'.trf([e.message]),
+            ok: 'Bill it'.tr);
         if (!again || !mounted) return;
         if (!await guard(context, () async => sale = await make(true) as Map)) return;
       } else {
@@ -343,7 +344,7 @@ class _OrderPageState extends State<OrderPage> {
       }
     }
     if (!mounted || sale == null) return;
-    await _change(() => _api.getJson('/orders/$_id'), 'Bill ${sale!['invoice_number']} made');
+    await _change(() => _api.getJson('/orders/$_id'), 'Bill {0} made'.trf([sale!['invoice_number']]));
   }
 
   Future<void> _photos(int count) async {
@@ -354,11 +355,11 @@ class _OrderPageState extends State<OrderPage> {
       }
     });
     if (!got || !mounted) return;
-    await infoSheet(context, "Customer's photos", [
+    await infoSheet(context, "Customer's photos".tr, [
       for (final bytes in pictures)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: InteractiveViewer(child: Image.memory(bytes, errorBuilder: (_, _, _) => hint('This picture could not be opened.'))),
+          child: InteractiveViewer(child: Image.memory(bytes, errorBuilder: (_, _, _) => hint('This picture could not be opened.'.tr))),
         ),
     ]);
   }
@@ -381,7 +382,7 @@ class _OrderPageState extends State<OrderPage> {
     final items = (o['items'] as List?) ?? const [];
     final pays = (o['payments'] as List?) ?? const [];
     final who = [
-      '${o['customer_name'] ?? 'Walk-in customer'}',
+      '${o['customer_name'] ?? 'Walk-in customer'.tr}',
       if (o['customer_phone'] != null) '${o['customer_phone']}',
     ].join('  ·  ');
     return Screen(
@@ -389,54 +390,54 @@ class _OrderPageState extends State<OrderPage> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Wrap(spacing: 8, runSpacing: 8, children: [
           _chip(statusWord(status), statusColour(status)),
-          _chip('${o['source'] == 'web' ? 'Website' : 'Shop'} ${o['order_type'] == 'custom' ? 'custom' : 'standard'} order', textMuted),
-          if (billed != null) _chip('Bill $billed', okGreen),
+          _chip('{0} {1} order'.trf([o['source'] == 'web' ? 'Website'.tr : 'Shop'.tr, o['order_type'] == 'custom' ? 'custom'.tr : 'standard'.tr]), textMuted),
+          if (billed != null) _chip('Bill {0}'.trf([billed]), okGreen),
         ]),
         gap(12),
         Text(who, style: const TextStyle(fontWeight: FontWeight.w600)),
         if (address.isNotEmpty)
-          Text('Deliver to: ${address.values.where((v) => v != null && '$v'.isNotEmpty).join(', ')}',
+          Text('Deliver to: {0}'.trf([address.values.where((v) => v != null && '$v'.isNotEmpty).join(', ')]),
               style: const TextStyle(color: textMuted)),
         gap(10),
-        kv('Amount', rupees(amountOf(o))),
-        kv('Paid', rupees(o['advance_paid'])),
-        kv('Due', rupees(o['balance_due']), color: _due > 0 ? badRed : okGreen),
-        if (o['expected_delivery'] != null) kv('Promised', '${o['expected_delivery']}'),
-        if (specsWords(specs).isNotEmpty) hint('Specs: ${specsWords(specs)}'),
-        if (o['notes'] != null && '${o['notes']}'.isNotEmpty) hint('Notes: ${o['notes']}'),
+        kv('Amount'.tr, rupees(amountOf(o))),
+        kv('Paid'.tr, rupees(o['advance_paid'])),
+        kv('Due'.tr, rupees(o['balance_due']), color: _due > 0 ? badRed : okGreen),
+        if (o['expected_delivery'] != null) kv('Promised'.tr, '${o['expected_delivery']}'),
+        if (specsWords(specs).isNotEmpty) hint('Specs: {0}'.trf([specsWords(specs)])),
+        if (o['notes'] != null && '${o['notes']}'.isNotEmpty) hint('Notes: {0}'.trf([o['notes']])),
         gap(12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (step != null && _manage) FilledButton(onPressed: _advance, child: Text(step.$2)),
           if (photoCount(specs) > 0)
-            OutlinedButton(onPressed: () => _photos(photoCount(specs)), child: Text("Customer's photos (${photoCount(specs)})")),
+            OutlinedButton(onPressed: () => _photos(photoCount(specs)), child: Text("Customer's photos ({0})".trf([photoCount(specs)]))),
           if (status != 'cancelled')
             OutlinedButton(
               onPressed: _due <= 0 && amountOf(o) > 0 ? null : _pay, // nothing left to collect
-              child: const Text('Record payment'),
+              child: Text('Record payment'.tr),
             ),
           if (status != 'cancelled')
-            OutlinedButton(onPressed: () => issueLetter(context, 'order_confirmation', order: _o), child: const Text('Confirmation letter')),
+            OutlinedButton(onPressed: () => issueLetter(context, 'order_confirmation', order: _o), child: Text('Confirmation letter'.tr)),
           if (status != 'cancelled')
             OutlinedButton(
                 onPressed: () => openWhatsApp(context, o['customer_phone'] as String?, orderMessage(o)),
-                child: const Text('Send on WhatsApp')),
+                child: Text('Send on WhatsApp'.tr)),
           if (billed != null || _billable.contains(status))
-            OutlinedButton(onPressed: _bill, child: Text(billed != null ? 'Open bill' : 'Create bill')),
-          if (isOpen && _manage && billed == null) OutlinedButton(onPressed: _edit, child: const Text('Edit')),
+            OutlinedButton(onPressed: _bill, child: Text(billed != null ? 'Open bill'.tr : 'Create bill'.tr)),
+          if (isOpen && _manage && billed == null) OutlinedButton(onPressed: _edit, child: Text('Edit'.tr)),
           if (isOpen && _manage && billed == null)
-            OutlinedButton(onPressed: _cancel, child: const Text('Cancel order', style: TextStyle(color: badRed))),
+            OutlinedButton(onPressed: _cancel, child: Text('Cancel order'.tr, style: TextStyle(color: badRed))),
         ]),
         gap(16),
-        heading('Pieces ordered'),
-        if (items.isEmpty) hint('None listed.'),
+        heading('Pieces ordered'.tr),
+        if (items.isEmpty) hint('None listed.'.tr),
         for (final l in items.cast<Map>())
           RowCard(
-            title: '${l['item_name'] ?? 'Catalogue piece'}',
+            title: '${l['item_name'] ?? 'Catalogue piece'.tr}',
             lines: ['${l['quantity']} × ${rupees(l['unit_price'])}${l['notes'] != null ? ' · ${l['notes']}' : ''}'],
           ),
         gap(12),
-        heading('Payments'),
-        if (pays.isEmpty) hint('No payments yet.'),
+        heading('Payments'.tr),
+        if (pays.isEmpty) hint('No payments yet.'.tr),
         for (final p in pays.cast<Map>())
           RowCard(
             title: rupees(p['amount']),
@@ -547,11 +548,11 @@ class _NewOrderPageState extends State<NewOrderPage> {
     final name = _name.text.trim(), phone = _phone.text.trim();
     String? problem;
     if (lines.any((l) => l['item_id'] == null && (l['item_name'] as String).isEmpty)) {
-      problem = 'Describe each custom piece, or pick one from the catalogue.';
+      problem = 'Describe each custom piece, or pick one from the catalogue.'.tr;
     } else if (advance > 0 && estimate > 0 && advance > estimate) {
-      problem = 'The advance is more than the estimate.';
+      problem = 'The advance is more than the estimate.'.tr;
     } else if (phone.isNotEmpty && name.isEmpty) {
-      problem = "Enter the customer's name too.";
+      problem = "Enter the customer's name too.".tr;
     }
     if (problem != null) return setState(() => _problem = problem);
     setState(() {
@@ -583,7 +584,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
         await api.postJson('/orders/${created['id']}/payments',
             {'amount': double.parse(advance.toStringAsFixed(2)), 'method': _method, 'note': 'Advance'});
       }
-    }, done: 'Order created');
+    }, done: 'Order created'.tr);
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) Navigator.of(context).pop(true);
@@ -599,9 +600,9 @@ class _NewOrderPageState extends State<NewOrderPage> {
           DropdownButtonFormField<String?>(
             initialValue: l.itemId,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Piece'),
+            decoration: InputDecoration(labelText: 'Piece'.tr),
             items: [
-              const DropdownMenuItem(value: null, child: Text('Custom piece…')),
+              DropdownMenuItem(value: null, child: Text('Custom piece…'.tr)),
               for (final it in cat) DropdownMenuItem(value: '${it['id']}', child: Text('${it['name']}  (${it['sku'] ?? ''})', overflow: TextOverflow.ellipsis)),
             ],
             onChanged: (v) => _picked(l, v),
@@ -610,7 +611,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
             gap(8),
             TextField(
               controller: l.text,
-              decoration: const InputDecoration(labelText: 'Description', hintText: 'e.g. Door with Ganesha, 6 ft'),
+              decoration: InputDecoration(labelText: 'Description'.tr, hintText: 'e.g. Door with Ganesha, 6 ft'.tr),
             ),
           ],
           gap(8),
@@ -629,7 +630,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
               child: TextField(
                 controller: l.price,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Price each (with GST)', prefixText: '₹'),
+                decoration: InputDecoration(labelText: 'Price each (with GST)'.tr, prefixText: '₹'),
                 onChanged: (_) => setState(_recount),
               ),
             ),
@@ -646,53 +647,53 @@ class _NewOrderPageState extends State<NewOrderPage> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'New order',
+        title: 'New order'.tr,
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          TextField(controller: _name, decoration: const InputDecoration(labelText: 'Customer name')),
+          TextField(controller: _name, decoration: InputDecoration(labelText: 'Customer name'.tr)),
           gap(10),
           TextField(
             controller: _phone,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'Phone', hintText: 'finds them if they have ordered before'),
+            decoration: InputDecoration(labelText: 'Phone'.tr, hintText: 'finds them if they have ordered before'.tr),
           ),
           gap(10),
-          DropdownButtonFormField<String>(
+          DropdownButtonFormField<String>(isExpanded: true, 
             initialValue: _kind,
-            decoration: const InputDecoration(labelText: 'Order type'),
-            items: const [
-              DropdownMenuItem(value: 'custom', child: Text('Custom piece (made to order)')),
-              DropdownMenuItem(value: 'standard', child: Text('Standard catalogue pieces')),
+            decoration: InputDecoration(labelText: 'Order type'.tr),
+            items: [
+              DropdownMenuItem(value: 'custom', child: Text('Custom piece (made to order)'.tr)),
+              DropdownMenuItem(value: 'standard', child: Text('Standard catalogue pieces'.tr)),
             ],
             onChanged: (v) => setState(() => _kind = v ?? 'custom'),
           ),
           gap(14),
-          heading('What they want'),
+          heading('What they want'.tr),
           for (var i = 0; i < _lines.length; i++) _lineCard(i),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: () => setState(() => _lines.add(_PieceLine())),
               icon: const Icon(Icons.add),
-              label: const Text('Add a piece'),
+              label: Text('Add a piece'.tr),
             ),
           ),
           gap(10),
           TextField(
             controller: _estimate,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Estimate', prefixText: '₹'),
+            decoration: InputDecoration(labelText: 'Estimate'.tr, prefixText: '₹'),
             onChanged: (_) => _estimateByHand = true, // typed by hand: stop overwriting it
           ),
           gap(10),
           TextField(
             controller: _advance,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Advance received', prefixText: '₹'),
+            decoration: InputDecoration(labelText: 'Advance received'.tr, prefixText: '₹'),
           ),
           gap(10),
-          DropdownButtonFormField<String>(
+          DropdownButtonFormField<String>(isExpanded: true, 
             initialValue: _method,
-            decoration: const InputDecoration(labelText: 'Advance paid by'),
+            decoration: InputDecoration(labelText: 'Advance paid by'.tr),
             items: [for (final (label, value) in payMethods) DropdownMenuItem(value: value as String, child: Text(label))],
             onChanged: (v) => setState(() => _method = v ?? 'cash'),
           ),
@@ -700,18 +701,18 @@ class _NewOrderPageState extends State<NewOrderPage> {
           OutlinedButton.icon(
             onPressed: _pickDate,
             icon: const Icon(Icons.event),
-            label: Text(_date == null ? 'Promised delivery date (optional)' : 'Promised ${niceDate(_date!)}'),
+            label: Text(_date == null ? 'Promised delivery date (optional)'.tr : 'Promised {0}'.trf([niceDate(_date!)])),
           ),
           if (_date != null)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton(onPressed: () => setState(() => _date = null), child: const Text('Clear the date')),
+              child: TextButton(onPressed: () => setState(() => _date = null), child: Text('Clear the date'.tr)),
             ),
           gap(10),
           TextField(
             controller: _notes,
             maxLines: 2,
-            decoration: const InputDecoration(labelText: 'Notes', hintText: 'wood, size, motif, anything the carver should know'),
+            decoration: InputDecoration(labelText: 'Notes'.tr, hintText: 'wood, size, motif, anything the carver should know'.tr),
           ),
           if (_problem != null) ...[gap(12), Text(_problem!, style: const TextStyle(color: badRed))],
           gap(16),
@@ -719,7 +720,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
             onPressed: _busy ? null : _create,
             child: _busy
                 ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Text('Create order'),
+                : Text('Create order'.tr),
           ),
         ]),
       );

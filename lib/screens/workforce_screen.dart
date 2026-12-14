@@ -5,8 +5,9 @@ import '../kit.dart';
 import '../location.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../lang.dart';
 
-const _stateWords = {'not_in': 'Not in', 'in': 'In', 'out': 'Out', 'marked': 'Marked present'};
+Map<String, String> get _stateWords => {'not_in': 'Not in'.tr, 'in': 'In'.tr, 'out': 'Out'.tr, 'marked': 'Marked present'.tr};
 
 String teamStateWord(Object? s) => _stateWords['$s'] ?? '$s';
 
@@ -28,9 +29,9 @@ String dayState(Map? today) {
 String siteLine(Object? status, Object? unitId, List places) {
   if (status == 'on_site') {
     final name = places.where((p) => '${p['id']}' == '$unitId').map((p) => '${p['name']}').firstOrNull;
-    return name == null ? 'At the workshop' : 'At $name';
+    return name == null ? 'At the workshop'.tr : 'At {0}'.trf([name]);
   }
-  if (status == 'off_site') return 'Away from the workshop';
+  if (status == 'off_site') return 'Away from the workshop'.tr;
   return '';
 }
 
@@ -80,7 +81,7 @@ class _WorkforceScreenState extends State<WorkforceScreen> {
       ..showSnackBar(SnackBar(
         content: Text(e.message),
         duration: const Duration(seconds: 8),
-        action: e.fix == LocationFix.none ? null : SnackBarAction(label: 'Open settings', onPressed: () => openFix(e.fix)),
+        action: e.fix == LocationFix.none ? null : SnackBarAction(label: 'Open settings'.tr, onPressed: () => openFix(e.fix)),
       ));
   }
 
@@ -97,8 +98,8 @@ class _WorkforceScreenState extends State<WorkforceScreen> {
         final site = checkIn
             ? siteLine(r!['location_status'], r!['plant_unit_id'], places)
             : siteLine(r!['check_out_location_status'], r!['check_out_plant_unit_id'], places);
-        final word = checkIn ? 'Checked in' : 'Checked out';
-        snack(context, site == 'Away from the workshop' ? '$word. You are away from the workshop, so your manager will see it.' : (site.isEmpty ? word : '$word · $site'));
+        final word = checkIn ? 'Checked in'.tr : 'Checked out'.tr;
+        snack(context, site == 'Away from the workshop'.tr ? '{0}. You are away from the workshop, so your manager will see it.'.trf([word]) : (site.isEmpty ? word : '$word · $site'));
         setState(() => _gen++);
       }
     } on LocationProblem catch (e) {
@@ -117,13 +118,13 @@ class _WorkforceScreenState extends State<WorkforceScreen> {
             : siteLine(today['location_status'], today['plant_unit_id'], places);
     return WarmCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('My day', style: TextStyle(fontWeight: FontWeight.w600)),
+        Text('My day'.tr, style: TextStyle(fontWeight: FontWeight.w600)),
         gap(6),
         Text(switch (state) {
-          'in' => 'Checked in at ${showTime(today!['check_in'])}${site.isEmpty ? '' : ' · $site'}',
-          'out' => 'Day finished · in ${showTime(today!['check_in'])}, out ${showTime(today['check_out'])} · ${today['total_hours'] ?? 0} h',
-          'marked' => 'Your manager marked you present today.',
-          _ => 'You have not checked in today.',
+          'in' => 'Checked in at {0}{1}'.trf([showTime(today!['check_in']), site.isEmpty ? '' : ' · $site']),
+          'out' => 'Day finished · in {0}, out {1} · {2} h'.trf([showTime(today!['check_in']), showTime(today['check_out']), today['total_hours'] ?? 0]),
+          'marked' => 'Your manager marked you present today.'.tr,
+          _ => 'You have not checked in today.'.tr,
         }),
         if (state == 'not_in' || state == 'in') ...[
           gap(10),
@@ -134,11 +135,11 @@ class _WorkforceScreenState extends State<WorkforceScreen> {
               icon: _busy
                   ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : Icon(state == 'not_in' ? Icons.login : Icons.logout),
-              label: Text(state == 'not_in' ? 'Check in' : 'Check out'),
+              label: Text(state == 'not_in' ? 'Check in'.tr : 'Check out'.tr),
             ),
           ),
           gap(4),
-          const Text('Your phone\'s position is sent with it.', style: TextStyle(fontSize: 12, color: textMuted)),
+          Text('Your phone\'s position is sent with it.'.tr, style: TextStyle(fontSize: 12, color: textMuted)),
         ],
       ]),
     );
@@ -149,8 +150,8 @@ class _WorkforceScreenState extends State<WorkforceScreen> {
     if (boss == null && teamToday.isEmpty) return const [];
     return [
       gap(12),
-      heading('My team'),
-      if (boss != null) hint('You report to ${boss['full_name'] ?? boss['username']}.'),
+      heading('My team'.tr),
+      if (boss != null) hint('You report to {0}.'.trf([boss['full_name'] ?? boss['username']])),
       for (final r in teamToday.cast<Map>())
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -159,11 +160,11 @@ class _WorkforceScreenState extends State<WorkforceScreen> {
             lines: [
               '${r['role']}',
               switch ('${r['state']}') {
-                'in' => 'In since ${showTime((r['attendance'] as Map?)?['check_in'])}',
-                'out' => 'In ${showTime((r['attendance'] as Map?)?['check_in'])} · Out ${showTime((r['attendance'] as Map?)?['check_out'])} · ${(r['attendance'] as Map?)?['total_hours'] ?? 0} h',
+                'in' => 'In since {0}'.trf([showTime((r['attendance'] as Map?)?['check_in'])]),
+                'out' => 'In {0} · Out {1} · {2} h'.trf([showTime((r['attendance'] as Map?)?['check_in']), showTime((r['attendance'] as Map?)?['check_out']), (r['attendance'] as Map?)?['total_hours'] ?? 0]),
                 _ => '',
               },
-              if (r['off_site'] == true) '⚠ Away from the workshop',
+              if (r['off_site'] == true) '⚠ Away from the workshop'.tr,
             ],
             trailing: Text(teamStateWord(r['state']),
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: teamStateColour(r['state']))),
@@ -176,8 +177,8 @@ class _WorkforceScreenState extends State<WorkforceScreen> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context).session;
     return Screen(
-      title: 'Attendance',
-      subtitle: s.can('attendance:record:read_all') ? null : 'Your attendance history',
+      title: 'Attendance'.tr,
+      subtitle: s.can('attendance:record:read_all') ? null : 'Your attendance history'.tr,
       body: Loader<_Data>(
         key: ValueKey(_gen),
         load: (api) => _load(api, s.can('attendance:record:read_all')),
@@ -200,7 +201,7 @@ class _WorkforceScreenState extends State<WorkforceScreen> {
                   DropdownButtonFormField<String>(
                     initialValue: who,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Select worker'),
+                    decoration: InputDecoration(labelText: 'Select worker'.tr),
                     items: [
                       for (final u in users)
                         DropdownMenuItem(
@@ -218,11 +219,11 @@ class _WorkforceScreenState extends State<WorkforceScreen> {
                                 final api = AppScope.of(context).session.api;
                                 if (await guard(context,
                                     () async => api.postJson('/attendance/check-in', null, {'user_id': who}),
-                                    done: 'Checked in')) {
+                                    done: 'Checked in'.tr)) {
                                   setState(() => _gen++);
                                 }
                               },
-                        child: const Text('Check in'),
+                        child: Text('Check in'.tr),
                       ),
                     ),
                     if (s.can('attendance:record:edit')) ...[
@@ -237,11 +238,11 @@ class _WorkforceScreenState extends State<WorkforceScreen> {
                                       context,
                                       () async => api.postJson('/attendance/check-out', null,
                                           {'attendance_id': '${open[who]!['id']}'}),
-                                      done: 'Checked out')) {
+                                      done: 'Checked out'.tr)) {
                                     setState(() => _gen++);
                                   }
                                 },
-                          child: const Text('Check out'),
+                          child: Text('Check out'.tr),
                         ),
                       ),
                     ],
@@ -250,19 +251,19 @@ class _WorkforceScreenState extends State<WorkforceScreen> {
               ),
             ],
             gap(12),
-            heading('Recent attendance'),
-            if (records.isEmpty) hint('No attendance recorded yet.'),
+            heading('Recent attendance'.tr),
+            if (records.isEmpty) hint('No attendance recorded yet.'.tr),
             for (final r in records.take(60))
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: RowCard(
-                  title: '${(r['user'] as Map?)?['full_name'] ?? 'You'} · ${showDate(r['date'])}',
+                  title: '${(r['user'] as Map?)?['full_name'] ?? 'You'.tr} · ${showDate(r['date'])}',
                   lines: [
-                    'In ${showTime(r['check_in'])} · Out ${showTime(r['check_out'])} · ${r['total_hours'] ?? 0} h',
-                    if (r['location_status'] == 'off_site' || r['check_out_location_status'] == 'off_site') '⚠ Away from the workshop',
+                    'In {0} · Out {1} · {2} h'.trf([showTime(r['check_in']), showTime(r['check_out']), r['total_hours'] ?? 0]),
+                    if (r['location_status'] == 'off_site' || r['check_out_location_status'] == 'off_site') '⚠ Away from the workshop'.tr,
                   ],
                   trailing: r['check_out'] == null
-                      ? const StatusChip('In', okGreen)
+                      ? StatusChip('In'.tr, okGreen)
                       : Text(rupees(((r['wage_entry'] as Map?) ?? const {})['amount']),
                           style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),

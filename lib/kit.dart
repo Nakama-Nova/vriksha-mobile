@@ -8,6 +8,7 @@ import 'live.dart';
 import 'session.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'lang.dart';
 
 /// The signed-in session and app-wide actions, for every screen below the shell.
 class AppScope extends InheritedWidget {
@@ -55,7 +56,7 @@ String rupees(Object? v, {int dp = 2}) {
 
 String isoDate(DateTime d) => d.toIso8601String().substring(0, 10);
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+List<String> get _months => ['Jan'.tr, 'Feb'.tr, 'Mar'.tr, 'Apr'.tr, 'May'.tr, 'Jun'.tr, 'Jul'.tr, 'Aug'.tr, 'Sep'.tr, 'Oct'.tr, 'Nov'.tr, 'Dec'.tr];
 
 String niceDate(DateTime d) => '${d.day.toString().padLeft(2, '0')} ${_months[d.month - 1]} ${d.year}';
 
@@ -73,11 +74,11 @@ String showTime(Object? iso) {
 }
 
 /// The desktop's period picker: (start, end) as ISO dates; (null, null) = everything.
-const periods = [
-  ('This month', 'month'),
-  ('Last month', 'last_month'),
-  ('This year', 'year'),
-  ('All time', 'all'),
+List<(String, String)> get periods => [
+  ('This month'.tr, 'month'),
+  ('Last month'.tr, 'last_month'),
+  ('This year'.tr, 'year'),
+  ('All time'.tr, 'all'),
 ];
 
 (String?, String?) periodRange(String key, [DateTime? now]) {
@@ -115,8 +116,8 @@ Future<bool> confirm(BuildContext c, String title, String message, {String ok = 
         title: Text(title),
         content: Text(message),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(ok)),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text('Cancel'.tr)),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(ok.tr)),
         ],
       ),
     ) ??
@@ -142,14 +143,14 @@ Future<void> openPdf(BuildContext c, String path, String name) async {
   try {
     final bytes = await api.getBytes(path);
     if (bytes.length < 4 || String.fromCharCodes(bytes.take(4)) != '%PDF') {
-      if (c.mounted) snack(c, 'The server sent something that is not a PDF.');
+      if (c.mounted) snack(c, 'The server sent something that is not a PDF.'.tr);
       return;
     }
     await Printing.sharePdf(bytes: bytes, filename: '${name.replaceAll('/', '-')}.pdf');
   } on ApiException catch (e) {
     if (e.status != 401 && c.mounted) snack(c, e.message);
   } catch (_) {
-    if (c.mounted) snack(c, 'The PDF could not be opened. Try again.');
+    if (c.mounted) snack(c, 'The PDF could not be opened. Try again.'.tr);
   }
 }
 
@@ -254,7 +255,7 @@ class _LoaderState<T> extends State<Loader<T>> {
                 setState(() => _error = null);
                 _reload();
               },
-              child: const Text('Try again'),
+              child: Text('Try again'.tr),
             ),
           ]),
         ),
@@ -291,16 +292,23 @@ class Metric extends StatelessWidget {
       );
 }
 
-/// Metrics laid out two to a row.
-Widget metricGrid(List<Metric> tiles) => GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 1.7,
-      children: tiles,
-    );
+/// Metrics laid out two to a row, each row as tall as its words need.
+Widget metricGrid(List<Metric> tiles) => Column(children: [
+      for (var i = 0; i < tiles.length; i += 2)
+        Padding(
+          padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 94),
+            child: IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: tiles[i]),
+                const SizedBox(width: 10),
+                Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox()),
+              ]),
+            ),
+          ),
+        ),
+    ]);
 
 /// A tappable row card: title, optional lines, optional trailing widget.
 class RowCard extends StatelessWidget {
@@ -325,7 +333,8 @@ class RowCard extends StatelessWidget {
                     Text(l, style: const TextStyle(fontSize: 12, color: textMuted)),
                 ]),
               ),
-              ?trailing,
+              if (trailing != null)
+                ConstrainedBox(constraints: const BoxConstraints(maxWidth: 150), child: trailing),
             ]),
           ),
         ),
@@ -344,7 +353,7 @@ Widget hint(String text) =>
 
 Widget searchBox(ValueChanged<String> onChanged, [String label = 'Search']) => TextField(
       onChanged: onChanged,
-      decoration: InputDecoration(labelText: label, prefixIcon: const Icon(Icons.search)),
+      decoration: InputDecoration(labelText: label.tr, prefixIcon: const Icon(Icons.search)),
     );
 
 /// Period dropdown shared by Expenses, Profit.
@@ -354,9 +363,9 @@ class PeriodPicker extends StatelessWidget {
   final ValueChanged<String> onChanged;
 
   @override
-  Widget build(BuildContext context) => DropdownButtonFormField<String>(
+  Widget build(BuildContext context) => DropdownButtonFormField<String>(isExpanded: true, 
         initialValue: value,
-        decoration: const InputDecoration(labelText: 'Period'),
+        decoration: InputDecoration(labelText: 'Period'.tr),
         items: [for (final p in periods) DropdownMenuItem(value: p.$2, child: Text(p.$1))],
         onChanged: (v) => v == null ? null : onChanged(v),
       );
@@ -490,7 +499,7 @@ class _FormSheetState extends State<_FormSheet> {
     for (final f in widget.fields) {
       final v = _read(f);
       if (f.required && _shown(f) && (v == null || (f.kind == K.money && (v as double) <= 0))) {
-        return setState(() => _problem = '${f.label}: please fill this in.');
+        return setState(() => _problem = '{0}: please fill this in.'.trf([f.label]));
       }
       out[f.key] = v;
     }
@@ -535,11 +544,11 @@ class _FormSheetState extends State<_FormSheet> {
                   ? const Icon(Icons.calendar_today, size: 18)
                   : IconButton(
                       icon: const Icon(Icons.close, size: 18),
-                      tooltip: 'Clear the date',
+                      tooltip: 'Clear the date'.tr,
                       onPressed: () => setState(() => _value[f.key] = null),
                     ),
             ),
-            child: Text(set == null ? 'Not set' : niceDate(set), style: TextStyle(color: set == null ? textMuted : null)),
+            child: Text(set == null ? 'Not set'.tr : niceDate(set), style: TextStyle(color: set == null ? textMuted : null)),
           ),
         );
       case K.choice:
@@ -599,9 +608,9 @@ class _FormSheetState extends State<_FormSheet> {
                 child: Text(_problem!, style: const TextStyle(color: badRed, fontSize: 13)),
               ),
             Row(children: [
-              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))),
+              Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: Text('Cancel'.tr))),
               const SizedBox(width: 12),
-              Expanded(child: FilledButton(onPressed: _submit, child: Text(widget.ok))),
+              Expanded(child: FilledButton(onPressed: _submit, child: Text(widget.ok.tr))),
             ]),
           ]),
         ),
@@ -629,7 +638,7 @@ Future<bool> formUntilSaved(
     values = v;
     try {
       if (await save(api, v)) {
-        if (c.mounted) snack(c, 'Saved');
+        if (c.mounted) snack(c, 'Saved'.tr);
         return true;
       }
     } on ApiException catch (e) {
@@ -641,10 +650,10 @@ Future<bool> formUntilSaved(
 
 /// Why something is undone (the server keeps it); null when the person changes their mind.
 Future<String?> askWhy(BuildContext c, String title, String question) async {
-  final v = await showForm(c, title, const [F('why', 'Why', required: true)],
-      ok: 'OK',
-      about: '$question (kept on record)',
-      check: (v) => '${v['why']}'.length < 3 ? 'Say why, in a few words.' : null);
+  final v = await showForm(c, title, [F('why', 'Why'.tr, required: true)],
+      ok: 'OK'.tr,
+      about: '{0} (kept on record)'.trf([question]),
+      check: (v) => '${v['why']}'.length < 3 ? 'Say why, in a few words.'.tr : null);
   return v?['why'] as String?;
 }
 
@@ -653,7 +662,10 @@ Widget kv(String k, String v, {Color? color}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Text(k, style: const TextStyle(color: textMuted))),
-        Text(v, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 180),
+          child: Text(v, textAlign: TextAlign.end, style: TextStyle(fontWeight: FontWeight.w600, color: color)),
+        ),
       ]),
     );
 

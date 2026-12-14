@@ -35,6 +35,7 @@ import 'screens/till_screen.dart';
 import 'screens/timber_screen.dart';
 import 'screens/wages_screen.dart';
 import 'screens/workforce_screen.dart';
+import 'lang.dart';
 
 /// One screen of the desktop's sidebar. [section] is the heading it sits under (Home has none).
 class Module {
@@ -48,47 +49,47 @@ class Module {
 
 /// Same order, headings and names as the desktop's side panel (NAV_ITEMS and NAV_SECTIONS in
 /// its main_window.py).
-final modules = <Module>[
-  Module('home', 'Home', '🏠', (_) => const HomeScreen()),
+List<Module> get modules => <Module>[
+  Module('home', 'Home'.tr, '🏠', (_) => const HomeScreen()),
   // The staff task board: my cards, and my team's when people report to me.
-  Module('tasks', 'My tasks', '✅', (c) {
+  Module('tasks', 'My tasks'.tr, '✅', (c) {
     final s = AppScope.of(c);
     return TasksScreen(session: s.session, onSignOut: s.onSignOut);
   }),
-  Module('bill', 'New Bill', '🧾', (_) => const NewBillScreen(), section: 'Selling'),
-  Module('till', 'Till', '🧮', (_) => const TillScreen(), section: 'Selling'),
-  Module('history', 'Bill History', '📜',(_) => const HistoryScreen(), section: 'Selling'),
-  Module('orders', 'Orders', '📋', (_) => const OrdersScreen(), section: 'Selling'),
-  Module('estimates', 'Estimates', '📐', (_) => const EstimatesScreen(), section: 'Selling'),
-  Module('buyers', 'Buyers', '👤', (_) => const BuyersScreen(), section: 'Selling'),
-  Module('letters', 'Letters', '✉️', (_) => const LettersScreen(), section: 'Selling'),
-  Module('stock', 'Stock', '📦', (_) => const StockScreen(), section: 'Stock and buying'),
-  Module('materials', 'Materials', '🌳', (_) => const MaterialsScreen(), section: 'Stock and buying'),
-  Module('timber', 'Timber', '🪵', (_) => const TimberScreen(), section: 'Stock and buying'),
-  Module('demolition', 'Demolition', '🏚️', (_) => const DemolitionScreen(), section: 'Stock and buying'),
-  Module('purchases', 'Purchases', '🛒', (_) => const PurchasesScreen(), section: 'Stock and buying'),
-  Module('places', 'Places', '📍', (_) => const PlacesScreen(), section: 'Stock and buying'),
+  Module('bill', 'New Bill'.tr, '🧾', (_) => const NewBillScreen(), section: 'Selling'.tr),
+  Module('till', 'Till'.tr, '🧮', (_) => const TillScreen(), section: 'Selling'.tr),
+  Module('history', 'Bill History'.tr, '📜',(_) => const HistoryScreen(), section: 'Selling'.tr),
+  Module('orders', 'Orders'.tr, '📋', (_) => const OrdersScreen(), section: 'Selling'.tr),
+  Module('estimates', 'Estimates'.tr, '📐', (_) => const EstimatesScreen(), section: 'Selling'.tr),
+  Module('buyers', 'Buyers'.tr, '👤', (_) => const BuyersScreen(), section: 'Selling'.tr),
+  Module('letters', 'Letters'.tr, '✉️', (_) => const LettersScreen(), section: 'Selling'.tr),
+  Module('stock', 'Stock'.tr, '📦', (_) => const StockScreen(), section: 'Stock and buying'.tr),
+  Module('materials', 'Materials'.tr, '🌳', (_) => const MaterialsScreen(), section: 'Stock and buying'.tr),
+  Module('timber', 'Timber'.tr, '🪵', (_) => const TimberScreen(), section: 'Stock and buying'.tr),
+  Module('demolition', 'Demolition'.tr, '🏚️', (_) => const DemolitionScreen(), section: 'Stock and buying'.tr),
+  Module('purchases', 'Purchases'.tr, '🛒', (_) => const PurchasesScreen(), section: 'Stock and buying'.tr),
+  Module('places', 'Places'.tr, '📍', (_) => const PlacesScreen(), section: 'Stock and buying'.tr),
   // The desktop's 3D Lab opens a web viewer; the phone's part of it is capturing scans.
-  Module('lab', '3D Lab', '🧊', (c) {
+  Module('lab', '3D Lab'.tr, '🧊', (c) {
     final s = AppScope.of(c);
     return ScansScreen(session: s.session, onSignOut: s.onSignOut);
-  }, section: 'Workshop'),
-  Module('restoration', 'Restoration', '🏛️', (_) => const RestorationScreen(), section: 'Workshop'),
-  Module('designs', 'Designs', '🎨', (_) => const DesignsScreen(), section: 'Workshop'),
-  Module('machines', 'Machines and tools', '🛠️', (_) => const MachinesScreen(), section: 'Workshop'),
-  Module('workforce', 'Attendance', '👷', (_) => const WorkforceScreen(), section: 'People and pay'),
-  Module('leave', 'Leave', '📅', (_) => const LeaveScreen(), section: 'People and pay'),
-  Module('wages', 'Wages', '💰', (_) => const WagesScreen(), section: 'People and pay'),
-  Module('labour', 'Daily labour', '🧺', (_) => const LabourScreen(), section: 'People and pay'),
-  Module('statutory', 'Statutory pay', '🧾', (_) => const StatutoryScreen(), section: 'People and pay'),
-  Module('staff', 'Staff', '👥', (_) => const StaffScreen(), section: 'People and pay'),
-  Module('expenses', 'Expenses', '💸', (_) => const ExpensesScreen(), section: 'Money'),
-  Module('profit', 'Profit', '💹', (_) => const ProfitScreen(), section: 'Money'),
-  Module('budgets', 'Budgets', '🎯', (_) => const BudgetsScreen(), section: 'Money'),
-  Module('accounts', 'Accounts', '📒', (_) => const AccountsScreen(), section: 'Money'),
-  Module('loans', 'Loans', '🤝', (_) => const LoansScreen(), section: 'Money'),
-  Module('reports', 'Reports', '📊', (_) => const ReportsScreen(), section: 'Money'),
-  Module('journal', 'Journal', '📰', (_) => const JournalScreen(), section: 'Website'),
-  Module('roles', 'Roles', '🔑', (_) => const RolesScreen(), section: 'Access'),
-  Module('activity', 'Activity', '🕘', (_) => const ActivityScreen(), section: 'Access'),
+  }, section: 'Workshop'.tr),
+  Module('restoration', 'Restoration'.tr, '🏛️', (_) => const RestorationScreen(), section: 'Workshop'.tr),
+  Module('designs', 'Designs'.tr, '🎨', (_) => const DesignsScreen(), section: 'Workshop'.tr),
+  Module('machines', 'Machines and tools'.tr, '🛠️', (_) => const MachinesScreen(), section: 'Workshop'.tr),
+  Module('workforce', 'Attendance'.tr, '👷', (_) => const WorkforceScreen(), section: 'People and pay'.tr),
+  Module('leave', 'Leave'.tr, '📅', (_) => const LeaveScreen(), section: 'People and pay'.tr),
+  Module('wages', 'Wages'.tr, '💰', (_) => const WagesScreen(), section: 'People and pay'.tr),
+  Module('labour', 'Daily labour'.tr, '🧺', (_) => const LabourScreen(), section: 'People and pay'.tr),
+  Module('statutory', 'Statutory pay'.tr, '🧾', (_) => const StatutoryScreen(), section: 'People and pay'.tr),
+  Module('staff', 'Staff'.tr, '👥', (_) => const StaffScreen(), section: 'People and pay'.tr),
+  Module('expenses', 'Expenses'.tr, '💸', (_) => const ExpensesScreen(), section: 'Money'.tr),
+  Module('profit', 'Profit'.tr, '💹', (_) => const ProfitScreen(), section: 'Money'.tr),
+  Module('budgets', 'Budgets'.tr, '🎯', (_) => const BudgetsScreen(), section: 'Money'.tr),
+  Module('accounts', 'Accounts'.tr, '📒', (_) => const AccountsScreen(), section: 'Money'.tr),
+  Module('loans', 'Loans'.tr, '🤝', (_) => const LoansScreen(), section: 'Money'.tr),
+  Module('reports', 'Reports'.tr, '📊', (_) => const ReportsScreen(), section: 'Money'.tr),
+  Module('journal', 'Journal'.tr, '📰', (_) => const JournalScreen(), section: 'Website'.tr),
+  Module('roles', 'Roles'.tr, '🔑', (_) => const RolesScreen(), section: 'Access'.tr),
+  Module('activity', 'Activity'.tr, '🕘', (_) => const ActivityScreen(), section: 'Access'.tr),
 ];

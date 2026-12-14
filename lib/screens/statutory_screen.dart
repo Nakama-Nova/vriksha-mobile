@@ -5,25 +5,26 @@ import '../kit.dart';
 import '../theme.dart';
 import 'budgets_screen.dart' show periodLabel;
 import 'places_screen.dart' show qtyText, shopStates;
+import '../lang.dart';
 
 const _write = 'statutory:structure:write';
 const _ratesWrite = 'statutory:rates:write'; // change the figures themselves (the owner)
 
-const _notice = 'Check the rates with your accountant before using these figures for real pay (see “Rates”). '
-    'Income tax (TDS), gratuity and bonus are not worked out yet, and nothing here pays anyone.';
-const _partTimeNote = 'Part-time: PF and ESI are left switched off for a new structure. Check this with your accountant: '
-    'the PF and ESI laws can cover part-time and casual workers once the business has enough employees.';
+String get _notice => 'Check the rates with your accountant before using these figures for real pay (see “Rates”). '
+    'Income tax (TDS), gratuity and bonus are not worked out yet, and nothing here pays anyone.'.tr;
+String get _partTimeNote => 'Part-time: PF and ESI are left switched off for a new structure. Check this with your accountant: '
+    'the PF and ESI laws can cover part-time and casual workers once the business has enough employees.'.tr;
 
-const rateLabels = {
-  'pf.employee_pct': 'PF, employee share (% of PF wage)',
-  'pf.employer_total_pct': 'PF, employer share (% of PF wage)',
-  'pf.eps_pct': 'PF pension share (% of the capped wage)',
-  'pf.edli_pct': 'EDLI (% of the capped wage)',
-  'pf.admin_pct': 'PF administration (% of PF wage)',
-  'pf.wage_ceiling': 'PF wage ceiling (monthly)',
-  'esi.employee_pct': 'ESI, employee share (% of gross)',
-  'esi.employer_pct': 'ESI, employer share (% of gross)',
-  'esi.wage_ceiling': 'ESI applies up to a monthly gross of',
+Map<String, String> get rateLabels => {
+  'pf.employee_pct': 'PF, employee share (% of PF wage)'.tr,
+  'pf.employer_total_pct': 'PF, employer share (% of PF wage)'.tr,
+  'pf.eps_pct': 'PF pension share (% of the capped wage)'.tr,
+  'pf.edli_pct': 'EDLI (% of the capped wage)'.tr,
+  'pf.admin_pct': 'PF administration (% of PF wage)'.tr,
+  'pf.wage_ceiling': 'PF wage ceiling (monthly)'.tr,
+  'esi.employee_pct': 'ESI, employee share (% of gross)'.tr,
+  'esi.employer_pct': 'ESI, employer share (% of gross)'.tr,
+  'esi.wage_ceiling': 'ESI applies up to a monthly gross of'.tr,
 };
 const _rateUsual = {
   'pf.employee_pct': '12 or 10',
@@ -47,11 +48,11 @@ String _thisMonth() => isoDate(DateTime(DateTime.now().year, DateTime.now().mont
 
 // ---- the salary structure -------------------------------------------------
 
-const _parts = [
-  ('basic', 'Basic'),
-  ('da', 'Dearness allowance'),
-  ('hra', 'House rent allowance'),
-  ('other_allowance', 'Other allowance'),
+List<(String, String)> get _parts => [
+  ('basic', 'Basic'.tr),
+  ('da', 'Dearness allowance'.tr),
+  ('hra', 'House rent allowance'.tr),
+  ('other_allowance', 'Other allowance'.tr),
 ];
 
 num structureTotal(Map r) => _parts.fold<num>(0, (a, p) => a + numOf(r[p.$1]));
@@ -92,19 +93,19 @@ List<F> _structureFields(Map<String, Object?> v, List<String> ptStates) {
   final state = v['pt_state'] as String?;
   return [
     for (final p in _parts) F(p.$1, p.$2, kind: K.money, initial: v[p.$1]),
-    F('pf_applicable', 'PF applies', kind: K.flag, initial: v['pf_applicable']),
-    F('pf_on_full_wage', 'PF on the full basic + DA (not capped at the ceiling)', kind: K.flag, initial: v['pf_on_full_wage']),
-    F('esi_applicable', 'ESI applies (when the monthly gross is within the limit)', kind: K.flag, initial: v['esi_applicable']),
-    F('pt_state', 'Professional tax', kind: K.choice, initial: state, choices: [
-      ('None (no professional tax)', null),
+    F('pf_applicable', 'PF applies'.tr, kind: K.flag, initial: v['pf_applicable']),
+    F('pf_on_full_wage', 'PF on the full basic + DA (not capped at the ceiling)'.tr, kind: K.flag, initial: v['pf_on_full_wage']),
+    F('esi_applicable', 'ESI applies (when the monthly gross is within the limit)'.tr, kind: K.flag, initial: v['esi_applicable']),
+    F('pt_state', 'Professional tax'.tr, kind: K.choice, initial: state, choices: [
+      ('None (no professional tax)'.tr, null),
       for (final s in {...ptStates, ?state}) (s, s),
     ]),
-    F('effective_from', 'From', kind: K.date, initial: v['effective_from']),
+    F('effective_from', 'From'.tr, kind: K.date, initial: v['effective_from']),
   ];
 }
 
 String? structureProblem(Map<String, Object?> v) =>
-    _parts.any((p) => numOf(v[p.$1]) < 0) ? 'Amounts cannot be negative.' : null;
+    _parts.any((p) => numOf(v[p.$1]) < 0) ? 'Amounts cannot be negative.'.tr : null;
 
 /// What PUT /statutory/structure takes.
 Map<String, Object?> structureBody(Map<String, Object?> v) => {
@@ -123,25 +124,25 @@ List<(String, String, bool)> breakdownRows(Map p) {
   final e = p['earned'] as Map, pf = p['pf'] as Map, esi = p['esi'] as Map;
   String less(Object? v) => '- ${rupees(v)}';
   return [
-    ('Paid for ${qtyText(p['paid_days'])} of ${p['basis_days']} days', '', true),
+    ('Paid for {0} of {1} days'.trf([qtyText(p['paid_days']), p['basis_days']]), '', true),
     for (final part in _parts) (part.$2, rupees(e[part.$1]), false),
-    ('Gross pay', rupees(p['gross']), true),
-    ('PF, employee (on ${rupees(pf['wage'])})', less(pf['employee']), false),
-    ('ESI, employee${esi['applies'] == true ? '' : ' (not applicable)'}', less(esi['employee']), false),
+    ('Gross pay'.tr, rupees(p['gross']), true),
+    ('PF, employee (on {0})'.trf([rupees(pf['wage'])]), less(pf['employee']), false),
+    ('ESI, employee{0}'.trf([esi['applies'] == true ? '' : ' (not applicable)'.tr]), less(esi['employee']), false),
     (
-      'Professional tax${p['pt_estimated'] == true ? " (half-yearly: estimated from this month's pay)" : ''}',
+      'Professional tax{0}'.trf([p['pt_estimated'] == true ? " (half-yearly: estimated from this month's pay)".tr : '']),
       less(p['professional_tax']),
       false
     ),
-    ('Income tax (TDS)', 'not worked out yet', false),
-    ('Net pay', rupees(p['net_pay']), true),
-    ('Employer pays on top', '', true),
-    ('PF pension (EPS)', rupees(pf['employer_eps']), false),
-    ('PF (EPF)', rupees(pf['employer_epf']), false),
-    ('EDLI', rupees(pf['edli']), false),
-    ('PF administration', rupees(pf['admin']), false),
-    ('ESI, employer', rupees(esi['employer']), false),
-    ('Cost to the business', rupees(p['employer_cost']), true),
+    ('Income tax (TDS)'.tr, 'not worked out yet'.tr, false),
+    ('Net pay'.tr, rupees(p['net_pay']), true),
+    ('Employer pays on top'.tr, '', true),
+    ('PF pension (EPS)'.tr, rupees(pf['employer_eps']), false),
+    ('PF (EPF)'.tr, rupees(pf['employer_epf']), false),
+    ('EDLI'.tr, rupees(pf['edli']), false),
+    ('PF administration'.tr, rupees(pf['admin']), false),
+    ('ESI, employer'.tr, rupees(esi['employer']), false),
+    ('Cost to the business'.tr, rupees(p['employer_cost']), true),
   ];
 }
 
@@ -149,38 +150,38 @@ String? monthProblem(Map<String, Object?> v) {
   final first = DateTime.parse('${v['month']}');
   final last = DateTime(first.year, first.month + 1, 0).day;
   final days = v['days'] as num?;
-  return days != null && (days < 0 || days > last) ? 'Days paid: from 0 to $last.' : null;
+  return days != null && (days < 0 || days > last) ? 'Days paid: from 0 to {0}.'.trf([last]) : null;
 }
 
 // ---- joining details ------------------------------------------------------
 
-const _genders = <(String, Object?)>[('Not set', null), ('Female', 'female'), ('Male', 'male'), ('Other', 'other')];
-const _marital = <(String, Object?)>[
-  ('Not set', null), ('Single', 'single'), ('Married', 'married'), ('Widowed', 'widowed'), ('Divorced', 'divorced'),
+List<(String, Object?)> get _genders => <(String, Object?)>[('Not set'.tr, null), ('Female'.tr, 'female'), ('Male'.tr, 'male'), ('Other'.tr, 'other')];
+List<(String, Object?)> get _marital => <(String, Object?)>[
+  ('Not set'.tr, null), ('Single'.tr, 'single'), ('Married'.tr, 'married'), ('Widowed'.tr, 'widowed'), ('Divorced'.tr, 'divorced'),
 ];
-const _details = <(String, String, K)>[
-  ('date_of_birth', 'Date of birth', K.optDate),
-  ('gender', 'Gender', K.choice),
-  ('father_or_spouse', "Father's or spouse's name", K.text),
-  ('marital_status', 'Marital status', K.choice),
-  ('aadhaar_last4', 'Aadhaar: last 4 digits only', K.text),
-  ('pan', 'PAN', K.text),
-  ('uan', 'PF number (UAN), if they have one', K.text),
-  ('esi_number', 'ESI number, if they have one', K.text),
-  ('bank_account_number', 'Bank account number', K.text),
-  ('ifsc', 'IFSC', K.text),
-  ('nominee_name', 'Nominee', K.text),
-  ('nominee_relation', "Nominee's relation", K.text),
-  ('nominee_date_of_birth', "Nominee's date of birth", K.optDate),
+List<(String, String, K)> get _details => <(String, String, K)>[
+  ('date_of_birth', 'Date of birth'.tr, K.optDate),
+  ('gender', 'Gender'.tr, K.choice),
+  ('father_or_spouse', "Father's or spouse's name".tr, K.text),
+  ('marital_status', 'Marital status'.tr, K.choice),
+  ('aadhaar_last4', 'Aadhaar: last 4 digits only'.tr, K.text),
+  ('pan', 'PAN'.tr, K.text),
+  ('uan', 'PF number (UAN), if they have one'.tr, K.text),
+  ('esi_number', 'ESI number, if they have one'.tr, K.text),
+  ('bank_account_number', 'Bank account number'.tr, K.text),
+  ('ifsc', 'IFSC'.tr, K.text),
+  ('nominee_name', 'Nominee'.tr, K.text),
+  ('nominee_relation', "Nominee's relation".tr, K.text),
+  ('nominee_date_of_birth', "Nominee's date of birth".tr, K.optDate),
 ];
 // the server's own rules, checked here so the answer names the field
-const _shapes = {
-  'aadhaar_last4': (r'^\d{4}$', 'Aadhaar: give only the last 4 digits.'),
-  'pan': (r'^[A-Z]{5}\d{4}[A-Z]$', 'PAN looks like ABCDE1234F.'),
-  'uan': (r'^\d{12}$', 'The PF number (UAN) is 12 digits.'),
-  'esi_number': (r'^\d{10,17}$', 'The ESI number is 10 to 17 digits.'),
-  'bank_account_number': (r'^\d{6,20}$', 'The bank account number is 6 to 20 digits.'),
-  'ifsc': (r'^[A-Z]{4}0[A-Z0-9]{6}$', 'IFSC looks like SBIN0001234.'),
+Map<String, (String, String)> get _shapes => {
+  'aadhaar_last4': (r'^\d{4}$', 'Aadhaar: give only the last 4 digits.'.tr),
+  'pan': (r'^[A-Z]{5}\d{4}[A-Z]$', 'PAN looks like ABCDE1234F.'.tr),
+  'uan': (r'^\d{12}$', 'The PF number (UAN) is 12 digits.'.tr),
+  'esi_number': (r'^\d{10,17}$', 'The ESI number is 10 to 17 digits.'.tr),
+  'bank_account_number': (r'^\d{6,20}$', 'The bank account number is 6 to 20 digits.'.tr),
+  'ifsc': (r'^[A-Z]{4}0[A-Z0-9]{6}$', 'IFSC looks like SBIN0001234.'.tr),
 };
 
 /// Puts PAN and IFSC in capitals and says what is wrong with the joining details, or null.
@@ -249,7 +250,7 @@ class _StatutoryScreenState extends State<StatutoryScreen> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Statutory pay',
+        title: 'Statutory pay'.tr,
         body: Loader<_Data>(
           load: _load,
           builder: (context, d, _) {
@@ -259,26 +260,26 @@ class _StatutoryScreenState extends State<StatutoryScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(color: brandGold.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-                child: const Text(_notice, style: TextStyle(fontSize: 13)),
+                child: Text(_notice, style: TextStyle(fontSize: 13)),
               ),
               gap(),
               Align(
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton(
-                    onPressed: () => pushScoped(context, RatesScreen(ptStates: d.ptStates)), child: const Text('Rates')),
+                    onPressed: () => pushScoped(context, RatesScreen(ptStates: d.ptStates)), child: Text('Rates'.tr)),
               ),
               gap(),
-              searchBox((v) => setState(() => _search = v), 'Find a person'),
+              searchBox((v) => setState(() => _search = v), 'Find a person'.tr),
               gap(),
-              if (shown.isEmpty) hint('No one to show.'),
+              if (shown.isEmpty) hint('No one to show.'.tr),
               for (final u in shown)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: RowCard(
                     title: _name(u),
                     lines: [
-                      if (u['employment'] == 'part_time') 'Part-time',
-                      if (monthlyPay(u) case final pay?) '${rupees(pay)} a month on the staff form',
+                      if (u['employment'] == 'part_time') 'Part-time'.tr,
+                      if (monthlyPay(u) case final pay?) '{0} a month on the staff form'.trf([rupees(pay)]),
                     ],
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => pushScoped(
@@ -325,19 +326,19 @@ class _PersonPayScreenState extends State<PersonPayScreen> {
     final split = pay != null && (fromStaff || rows.isEmpty);
     final saved = await formUntilSaved(
       context,
-      'Salary structure',
+      'Salary structure'.tr,
       {...structureStart(rows, widget.person, widget.homeState), if (fromStaff && pay != null) ...staffSplit(pay)},
       (v) => _structureFields(v, widget.ptStates),
       (api, v) async {
-        if (numOf(v['basic']) <= 0 && !await confirm(context, 'Salary structure', 'Basic is zero. Save it anyway?')) {
+        if (numOf(v['basic']) <= 0 && !await confirm(context, 'Salary structure'.tr, 'Basic is zero. Save it anyway?'.tr)) {
           return false;
         }
         await api.putJson('/statutory/structure/$_id', structureBody(v));
         return true;
       },
       about: split
-          ? "Filled from the staff form's ${rupees(pay)} a month: half as basic, the rest as other allowance. "
-              'Check the split, then Save.'
+          ? "Filled from the staff form's {0} a month: half as basic, the rest as other allowance. "
+              'Check the split, then Save.'.trf([rupees(pay)])
           : (_partTime && rows.isEmpty ? _partTimeNote : null),
       check: structureProblem,
     );
@@ -350,14 +351,14 @@ class _PersonPayScreenState extends State<PersonPayScreen> {
     if (!await guard(context, () async => now = await api.getJson('/statutory/details/$_id') as Map) || !mounted) return;
     final saved = await formUntilSaved(
       context,
-      'Joining details: ${_name(widget.person)}',
+      'Joining details: {0}'.trf([_name(widget.person)]),
       Map<String, Object?>.from(now!),
       _detailFields,
       (api, v) async {
         await api.putJson('/statutory/details/$_id', v);
         return true;
       },
-      about: 'What PF, ESI and tax papers need: PAN, bank, nominee and so on.',
+      about: 'What PF, ESI and tax papers need: PAN, bank, nominee and so on.'.tr,
       check: detailsProblem,
     );
     if (saved && mounted) setState(() => _gen++);
@@ -366,12 +367,12 @@ class _PersonPayScreenState extends State<PersonPayScreen> {
   Future<void> _workOut() async {
     final v = await showForm(
         context,
-        "Work out a month's pay",
+        "Work out a month's pay".tr,
         [
-          F('month', 'Month', kind: K.choice, initial: _thisMonth(), choices: monthChoices(DateTime.now())),
-          const F('days', 'Days paid', kind: K.number, hint: 'Leave empty to take them from attendance'),
+          F('month', 'Month'.tr, kind: K.choice, initial: _thisMonth(), choices: monthChoices(DateTime.now())),
+          F('days', 'Days paid'.tr, kind: K.number, hint: 'Leave empty to take them from attendance'.tr),
         ],
-        ok: 'Work out the month',
+        ok: 'Work out the month'.tr,
         check: monthProblem);
     if (v == null || !mounted) return;
     final api = AppScope.of(context).session.api;
@@ -401,7 +402,7 @@ class _PersonPayScreenState extends State<PersonPayScreen> {
   @override
   Widget build(BuildContext context) => Screen(
         title: _name(widget.person),
-        subtitle: 'Statutory pay',
+        subtitle: 'Statutory pay'.tr,
         body: Loader<(List<Map>, Map?)>(
           key: ValueKey(_gen),
           load: _load,
@@ -412,39 +413,39 @@ class _PersonPayScreenState extends State<PersonPayScreen> {
             final pay = monthlyPay(widget.person);
             final missing = (details?['missing'] as List? ?? const []).join(', ');
             return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
-              heading('Salary structure'),
+              heading('Salary structure'.tr),
               if (cur == null)
-                const Text('No salary structure yet.')
+                Text('No salary structure yet.'.tr)
               else ...[
                 for (final p in _parts) kv(p.$2, rupees(cur[p.$1])),
-                kv('PF', cur['pf_applicable'] != true ? 'No' : (cur['pf_on_full_wage'] == true ? 'On the full wage' : 'Yes')),
-                kv('ESI', cur['esi_applicable'] == true ? 'Yes' : 'No'),
-                kv('Professional tax', '${cur['pt_state'] ?? 'None'}'),
-                kv('From', showDate(cur['effective_from'])),
+                kv('PF'.tr, cur['pf_applicable'] != true ? 'No'.tr : (cur['pf_on_full_wage'] == true ? 'On the full wage'.tr : 'Yes'.tr)),
+                kv('ESI'.tr, cur['esi_applicable'] == true ? 'Yes'.tr : 'No'.tr),
+                kv('Professional tax'.tr, '${cur['pt_state'] ?? 'None'.tr}'),
+                kv('From'.tr, showDate(cur['effective_from'])),
                 gap(6),
-                hint('Structures: ${rows.take(4).map((r) => 'from ${showDate(r['effective_from'])}: ${rupees(structureTotal(r))}').join(', ')}'),
+                hint('Structures: {0}'.trf([rows.take(4).map((r) => 'from {0}: {1}'.trf([showDate(r['effective_from']), rupees(structureTotal(r))])).join(', ')])),
               ],
               if (cur != null && pay != null && (structureTotal(cur) - pay).abs() >= 0.005) ...[
                 gap(),
-                Text('The staff form says ${rupees(pay)} a month, but this structure totals ${rupees(structureTotal(cur))}.',
+                Text('The staff form says {0} a month, but this structure totals {1}.'.trf([rupees(pay), rupees(structureTotal(cur))]),
                     style: const TextStyle(color: badRed)),
                 if (may)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: TextButton(
-                        onPressed: () => _structure(rows, fromStaff: true), child: const Text("Use the staff form's pay")),
+                        onPressed: () => _structure(rows, fromStaff: true), child: Text("Use the staff form's pay".tr)),
                   ),
               ],
               if (_partTime) ...[gap(), hint(_partTimeNote)],
               if (may) ...[
                 gap(12),
-                FilledButton(onPressed: () => _structure(rows), child: Text(cur == null ? 'Set structure' : 'Change structure')),
+                FilledButton(onPressed: () => _structure(rows), child: Text(cur == null ? 'Set structure'.tr : 'Change structure'.tr)),
                 gap(),
-                OutlinedButton(onPressed: _joining, child: const Text('Joining details')),
-                if (missing.isNotEmpty) ...[gap(6), Text('Still needed from them: $missing.', style: const TextStyle(color: badRed))],
+                OutlinedButton(onPressed: _joining, child: Text('Joining details'.tr)),
+                if (missing.isNotEmpty) ...[gap(6), Text('Still needed from them: {0}.'.trf([missing]), style: const TextStyle(color: badRed))],
               ],
-              heading("A month's pay"),
-              OutlinedButton(onPressed: _workOut, child: const Text('Work out a month')),
+              heading("A month's pay".tr),
+              OutlinedButton(onPressed: _workOut, child: Text('Work out a month'.tr)),
             ]);
           },
         ),
@@ -461,11 +462,11 @@ class _PersonPayScreenState extends State<PersonPayScreen> {
     final label = rateLabels[key] ?? key;
     final text = '${v[key] ?? ''}'.trim();
     final n = num.tryParse(text);
-    if (n == null) return (const {}, '$label: type a number.');
-    if (!n.isFinite || n < 0 || (key.endsWith('_pct') && n > 100)) return (const {}, '$label: that figure is out of range.');
+    if (n == null) return (const {}, '{0}: type a number.'.trf([label]));
+    if (!n.isFinite || n < 0 || (key.endsWith('_pct') && n > 100)) return (const {}, '{0}: that figure is out of range.'.trf([label]));
     if (n != numOf(r['value'])) out[key] = text;
   }
-  return (out, out.isEmpty ? 'Nothing has been changed.' : null);
+  return (out, out.isEmpty ? 'Nothing has been changed.'.tr : null);
 }
 
 /// The statutory rates in force today; the owner can change them and the professional tax tables.
@@ -482,21 +483,21 @@ class _RatesScreenState extends State<RatesScreen> {
   Future<void> _change(List<Map> rows) async {
     final saved = await formUntilSaved(
       context,
-      'Change the rates',
+      'Change the rates'.tr,
       {'from': _thisMonth()},
       (v) => [
         for (final r in rows)
           F('${r['key']}', rateLabels['${r['key']}'] ?? '${r['key']}',
               kind: K.number,
               initial: v['${r['key']}'] ?? qtyText(r['value']),
-              hint: _rateUsual['${r['key']}'] == null ? null : 'Usual: ${_rateUsual['${r['key']}']}'),
-        F('from', 'Changes apply from', kind: K.choice, initial: v['from'], choices: monthChoices(DateTime.now(), back: 12, ahead: 12)),
+              hint: _rateUsual['${r['key']}'] == null ? null : 'Usual: {0}'.trf([_rateUsual['${r['key']}']!.tr])),
+        F('from', 'Changes apply from'.tr, kind: K.choice, initial: v['from'], choices: monthChoices(DateTime.now(), back: 12, ahead: 12)),
       ],
       (api, v) async {
         await api.putJson('/statutory/rates', {'from_date': v['from'], 'rates': rateChanges(rows, v).$1});
         return true;
       },
-      about: 'Earlier months keep the old figure.',
+      about: 'Earlier months keep the old figure.'.tr,
       check: (v) => rateChanges(rows, v).$2,
     );
     if (saved && mounted) setState(() => _gen++);
@@ -504,8 +505,8 @@ class _RatesScreenState extends State<RatesScreen> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Statutory rates',
-        subtitle: 'In force today',
+        title: 'Statutory rates'.tr,
+        subtitle: 'In force today'.tr,
         body: Loader<List<Map>>(
           key: ValueKey(_gen),
           load: (api) async => ((await api.getJson('/statutory/rates')) as List).cast<Map>(),
@@ -513,17 +514,17 @@ class _RatesScreenState extends State<RatesScreen> {
             final owner = AppScope.of(context).session.can(_ratesWrite);
             return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
               hint(owner
-                  ? 'Changes apply from the month you choose. Earlier months keep the old figure.'
-                  : 'These come from the server. Only the owner can change them; an old month always recomputes with the figure it used.'),
+                  ? 'Changes apply from the month you choose. Earlier months keep the old figure.'.tr
+                  : 'These come from the server. Only the owner can change them; an old month always recomputes with the figure it used.'.tr),
               gap(12),
               for (final r in rows) kv(rateLabels['${r['key']}'] ?? '${r['key']}', qtyText(r['value'])),
               if (owner) ...[
                 gap(16),
-                FilledButton(onPressed: () => _change(rows), child: const Text('Change figures')),
+                FilledButton(onPressed: () => _change(rows), child: Text('Change figures'.tr)),
                 gap(),
                 OutlinedButton(
                     onPressed: () => pushScoped(context, PtSlabsScreen(states: widget.ptStates)),
-                    child: const Text('Professional tax tables')),
+                    child: Text('Professional tax tables'.tr)),
               ],
             ]);
           },
@@ -534,11 +535,11 @@ class _RatesScreenState extends State<RatesScreen> {
 // ---- professional tax tables ----------------------------------------------
 
 /// (words, months the tax covers, months it is taken in; null: choose them).
-const slabSchedules = <(String, int, List<int>?)>[
-  ('Every month', 1, <int>[]),
-  ('Half-yearly, taken in August and January', 6, [8, 1]),
-  ('Half-yearly, taken in September and March', 6, [9, 3]),
-  ('Half-yearly, other months', 6, null),
+List<(String, int, List<int>?)> get slabSchedules => <(String, int, List<int>?)>[
+  ('Every month'.tr, 1, <int>[]),
+  ('Half-yearly, taken in August and January'.tr, 6, [8, 1]),
+  ('Half-yearly, taken in September and March'.tr, 6, [9, 3]),
+  ('Half-yearly, other months'.tr, 6, null),
 ];
 
 int scheduleIndex(int period, List<int> months) {
@@ -547,16 +548,16 @@ int scheduleIndex(int period, List<int> months) {
   return i < 0 ? slabSchedules.length - 1 : i;
 }
 
-const _slabParts = [
-  ('min_amount', 'Pay from'),
-  ('max_amount', 'Pay up to (empty: no limit)'),
-  ('amount', 'Tax'),
-  ('feb_amount', 'Tax in February (optional)'),
+List<(String, String)> get _slabParts => [
+  ('min_amount', 'Pay from'.tr),
+  ('max_amount', 'Pay up to (empty: no limit)'.tr),
+  ('amount', 'Tax'.tr),
+  ('feb_amount', 'Tax in February (optional)'.tr),
 ];
 
 String? slabProblem(Map<String, Object?> v) {
-  if (v['min_amount'] == null || v['amount'] == null) return '“Pay from” and “Tax” are needed.';
-  return _slabParts.any((p) => numOf(v[p.$1]) < 0) ? 'Amounts cannot be negative.' : null;
+  if (v['min_amount'] == null || v['amount'] == null) return '“Pay from” and “Tax” are needed.'.tr;
+  return _slabParts.any((p) => numOf(v[p.$1]) < 0) ? 'Amounts cannot be negative.'.tr : null;
 }
 
 /// A slab as the server takes it: amounts as text, an empty one as null.
@@ -593,7 +594,7 @@ class _PtSlabsScreenState extends State<PtSlabsScreen> {
     setState(() {
       _ready = false;
       _slabs = [];
-      _note = 'Reading the saved table…';
+      _note = 'Reading the saved table…'.tr;
     });
     try {
       final d = await AppScope.of(context).session.api.getJson('/statutory/pt-slabs', {'state': state}) as Map;
@@ -610,8 +611,8 @@ class _PtSlabsScreenState extends State<PtSlabsScreen> {
           _second = months[1];
         }
         _note = slabs.isEmpty
-            ? 'No table saved for $state yet.'
-            : "The saved table applies from ${showDate(d['from_date'])} and is on ${period > 1 ? "half a year's" : "a month's"} pay.";
+            ? 'No table saved for {0} yet.'.trf([state])
+            : "The saved table applies from {0} and is on {1} pay.".trf([showDate(d['from_date']), period > 1 ? "half a year's".tr : "a month's".tr]);
       });
     } on ApiException catch (e) {
       if (mounted && state == _state) setState(() => _note = e.message);
@@ -619,8 +620,8 @@ class _PtSlabsScreenState extends State<PtSlabsScreen> {
   }
 
   Future<void> _otherState() async {
-    final v = await showForm(context, 'Another state', const [F('state', 'State')],
-        ok: 'Show', check: (v) => '${v['state'] ?? ''}'.trim().length < 2 ? 'Type the state.' : null);
+    final v = await showForm(context, 'Another state'.tr, [F('state', 'State'.tr)],
+        ok: 'Show'.tr, check: (v) => '${v['state'] ?? ''}'.trim().length < 2 ? 'Type the state.'.tr : null);
     if (v == null || !mounted) return;
     final name = '${v['state']}';
     if (!_all.contains(name)) _all.add(name);
@@ -630,9 +631,9 @@ class _PtSlabsScreenState extends State<PtSlabsScreen> {
 
   Future<void> _slab([int? at]) async {
     final old = at == null ? const <String, Object?>{} : _slabs[at];
-    final v = await showForm(context, at == null ? 'Add slab' : 'Change slab',
+    final v = await showForm(context, at == null ? 'Add slab'.tr : 'Change slab'.tr,
         [for (final p in _slabParts) F(p.$1, p.$2, kind: K.number, initial: old[p.$1])],
-        ok: 'Done', check: slabProblem);
+        ok: 'Done'.tr, check: slabProblem);
     if (v == null || !mounted) return;
     setState(() {
       if (at == null) {
@@ -645,7 +646,7 @@ class _PtSlabsScreenState extends State<PtSlabsScreen> {
   }
 
   Future<void> _save() async {
-    if (_slabs.isEmpty) return snack(context, 'Add at least one slab.');
+    if (_slabs.isEmpty) return snack(context, 'Add at least one slab.'.tr);
     final s = slabSchedules[_schedule];
     final api = AppScope.of(context).session.api;
     setState(() => _busy = true);
@@ -658,28 +659,28 @@ class _PtSlabsScreenState extends State<PtSlabsScreen> {
               'collect_months': s.$3 ?? [_first, _second],
               'slabs': _slabs,
             }),
-        done: 'Saved');
+        done: 'Saved'.tr);
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) Navigator.pop(context);
   }
 
-  Widget _month(String label, int value, ValueChanged<int> pick) => DropdownButtonFormField<int>(
+  Widget _month(String label, int value, ValueChanged<int> pick) => DropdownButtonFormField<int>(isExpanded: true, 
         initialValue: value,
         decoration: InputDecoration(labelText: label),
-        items: [for (var m = 1; m <= 12; m++) DropdownMenuItem(value: m, child: Text('month $m'))],
+        items: [for (var m = 1; m <= 12; m++) DropdownMenuItem(value: m, child: Text('month {0}'.trf([m])))],
         onChanged: (v) => v == null ? null : setState(() => pick(v)),
       );
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Professional tax',
+        title: 'Professional tax'.tr,
         body: ListView(padding: const EdgeInsets.all(16), children: [
           DropdownButtonFormField<String>(
             key: ValueKey(_state),
             initialValue: _state,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'State'),
+            decoration: InputDecoration(labelText: 'State'.tr),
             items: [for (final s in _all) DropdownMenuItem(value: s, child: Text(s))],
             onChanged: (v) {
               if (v == null || v == _state) return;
@@ -687,27 +688,27 @@ class _PtSlabsScreenState extends State<PtSlabsScreen> {
               _load();
             },
           ),
-          Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _otherState, child: const Text('Another state'))),
+          Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _otherState, child: Text('Another state'.tr))),
           DropdownButtonFormField<int>(
             key: ValueKey('taken$_state$_schedule'),
             initialValue: _schedule,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Taken'),
+            decoration: InputDecoration(labelText: 'Taken'.tr),
             items: [for (final (i, s) in slabSchedules.indexed) DropdownMenuItem(value: i, child: Text(s.$1, overflow: TextOverflow.ellipsis))],
             onChanged: (v) => v == null ? null : setState(() => _schedule = v),
           ),
           if (slabSchedules[_schedule].$3 == null) ...[
             gap(),
             Row(key: ValueKey('months$_state$_ready'), children: [
-              Expanded(child: _month('In', _first, (v) => _first = v)),
+              Expanded(child: _month('In'.tr, _first, (v) => _first = v)),
               const SizedBox(width: 10),
-              Expanded(child: _month('And in', _second, (v) => _second = v)),
+              Expanded(child: _month('And in'.tr, _second, (v) => _second = v)),
             ]),
           ],
           gap(),
-          DropdownButtonFormField<Object?>(
+          DropdownButtonFormField<Object?>(isExpanded: true, 
             initialValue: _from,
-            decoration: const InputDecoration(labelText: 'New table applies from'),
+            decoration: InputDecoration(labelText: 'New table applies from'.tr),
             items: [
               for (final m in monthChoices(DateTime.now(), back: 12, ahead: 12)) DropdownMenuItem(value: m.$2, child: Text(m.$1))
             ],
@@ -721,21 +722,21 @@ class _PtSlabsScreenState extends State<PtSlabsScreen> {
               padding: const EdgeInsets.only(bottom: 8),
               child: RowCard(
                 title: s['max_amount'] == null
-                    ? '${rupees(s['min_amount'])} and above'
-                    : '${rupees(s['min_amount'])} to ${rupees(s['max_amount'])}',
+                    ? '{0} and above'.trf([rupees(s['min_amount'])])
+                    : '{0} to {1}'.trf([rupees(s['min_amount']), rupees(s['max_amount'])]),
                 lines: [
-                  'Tax ${rupees(s['amount'])}${s['feb_amount'] == null ? '' : ' · February ${rupees(s['feb_amount'])}'}',
+                  'Tax {0}{1}'.trf([rupees(s['amount']), s['feb_amount'] == null ? '' : ' · February {0}'.trf([rupees(s['feb_amount'])])]),
                 ],
                 trailing: IconButton(
-                    tooltip: 'Remove slab',
+                    tooltip: 'Remove slab'.tr,
                     onPressed: () => setState(() => _slabs.removeAt(i)),
                     icon: const Icon(Icons.close, color: badRed)),
                 onTap: () => _slab(i),
               ),
             ),
-          OutlinedButton(onPressed: _ready ? () => _slab() : null, child: const Text('Add slab')),
+          OutlinedButton(onPressed: _ready ? () => _slab() : null, child: Text('Add slab'.tr)),
           gap(),
-          FilledButton(onPressed: _ready && !_busy ? _save : null, child: const Text('Save table')),
+          FilledButton(onPressed: _ready && !_busy ? _save : null, child: Text('Save table'.tr)),
         ]),
       );
 }

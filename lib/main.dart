@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'background.dart';
 import 'push.dart';
@@ -10,9 +11,11 @@ import 'screens/login_screen.dart';
 import 'screens/home_shell.dart';
 import 'session.dart';
 import 'theme.dart';
+import 'lang.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await loadLanguage();
   // The fonts are SIL Open Font License: list them on the Licences page.
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(
@@ -34,6 +37,10 @@ class CaptureApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
         title: 'Vriksha Desk',
         theme: brandTheme(),
+        locale: Locale(language),
+        supportedLocales: [for (final code in languages.keys) Locale(code)],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: scaleText,
         home: const _Gate(),
       );
 }
@@ -79,7 +86,7 @@ class _GateState extends State<_Gate> {
           }
           final s = snap.data;
           // Any call refused with 401 (list, poll, upload) lands here, once.
-          s?.onExpired ??= () => unawaited(_signOut(notice: 'Your session ended. Please sign in again.'));
+          s?.onExpired ??= () => unawaited(_signOut(notice: 'Your session ended. Please sign in again.'.tr));
           return s == null
               ? LoginScreen(onSignedIn: _signedIn, notice: _notice)
               : HomeShell(session: s, onSignOut: _signOut);

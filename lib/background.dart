@@ -1,3 +1,4 @@
+import 'lang.dart';
 import 'dart:async';
 
 import 'package:workmanager/workmanager.dart';
@@ -34,6 +35,7 @@ Future<void> checkInBackground({
   Future<String> Function()? installedVersion,
   Future<void> Function()? clearSession,
 }) async {
+  await loadLanguage(); // the notification is written in the person's language
   final session = await (loadSession ?? SessionStore.load)();
   if (session == null) return; // signed out
   // The server refused the token: forget it, so later rounds stop and the app asks to sign in.

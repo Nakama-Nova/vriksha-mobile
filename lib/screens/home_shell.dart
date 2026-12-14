@@ -15,6 +15,7 @@ import 'notices_screen.dart';
 import 'task_detail_screen.dart';
 import 'staff_screen.dart' show changeMyPassword;
 import 'two_step.dart';
+import '../lang.dart';
 
 // The desktop's sidebar colours (ui/theme.py).
 const _sideBg = brandBrown;
@@ -148,12 +149,12 @@ class _HomeShellState extends State<HomeShell> {
   /// The app is open, so show new things as a bar instead of a system notification.
   void _showFresh(List<Notice> fresh) {
     if (!mounted) return;
-    final text = fresh.length == 1 ? fresh.first.title : '${fresh.length} new notifications';
+    final text = fresh.length == 1 ? fresh.first.title : '{0} new notifications'.trf([fresh.length]);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(text),
-        action: SnackBarAction(label: 'View', onPressed: () => _go(_alerts)),
+        action: SnackBarAction(label: 'View'.tr, onPressed: () => _go(_alerts)),
       ));
   }
 
@@ -223,7 +224,7 @@ class _HomeShellState extends State<HomeShell> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('Vriksha Studios', style: serif(26, color: surfaceWarm)),
                     const SizedBox(height: 2),
-                    Text('Staff desk · ${widget.session.username}',
+                    Text('Staff desk · {0}'.trf([widget.session.username]),
                         style: const TextStyle(fontSize: 12, color: _sideText)),
                   ]),
                 ),
@@ -245,7 +246,7 @@ class _HomeShellState extends State<HomeShell> {
               builder: (context, _) => _navButton(
                 _alerts,
                 Row(children: [
-                  const Text('🔔   Alerts'),
+                  Flexible(child: Text('🔔   Alerts'.tr)),
                   if (_status.unread > 0) ...[
                     const SizedBox(width: 10),
                     Badge(label: Text('${_status.unread}'), backgroundColor: brandGold),
@@ -253,28 +254,32 @@ class _HomeShellState extends State<HomeShell> {
                 ]),
               ),
             ),
-            _footerButton('👤  My account', () {
+            _footerButton('👤  My account'.tr, () {
               Navigator.pop(context);
-              actionSheet(context, 'My account', [
-                ('My password', () => changeMyPassword(context)),
-                ('Two-step sign-in', () => twoStepSignIn(context)),
+              actionSheet(context, 'My account'.tr, [
+                ('My password'.tr, () => changeMyPassword(context)),
+                ('Two-step sign-in'.tr, () => twoStepSignIn(context)),
               ]);
             }),
-            _footerButton('ℹ️  About', () {
+            _footerButton('ℹ️  About'.tr, () {
               Navigator.pop(context);
-              actionSheet(context, 'About', [
-                ('About Vriksha Studios', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen()))),
+              actionSheet(context, 'About'.tr, [
+                ('About Vriksha Studios'.tr, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AboutScreen()))),
                 (
-                  'Licences',
+                  'Licences'.tr,
                   () => showLicensePage(
                         context: context,
                         applicationName: 'Vriksha Studios',
-                        applicationLegalese: 'Copyright (c) 2026 Nakama Nova. All rights reserved. Proprietary software.',
+                        applicationLegalese: 'Copyright (c) 2026 Nakama Nova. All rights reserved. Proprietary software.'.tr,
                       )
                 ),
               ]);
             }),
-            _footerButton('🚪  Sign Out', widget.onSignOut, color: _sideText),
+            _footerButton('🌐  ${'Language and text size'.tr}', () {
+              Navigator.pop(context);
+              showDisplaySettings(this.context);
+            }),
+            _footerButton('🚪  Sign Out'.tr, widget.onSignOut, color: _sideText),
           ]),
         ),
       );
@@ -304,10 +309,13 @@ class _HomeShellState extends State<HomeShell> {
                 if (selected) ...[
                   const SizedBox(width: 6),
                   Flexible(
-                    child: Text(label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: brandBrown)),
+                    // shrunk rather than cut short: a longer word must still be read
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label,
+                          maxLines: 1,
+                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: brandBrown)),
+                    ),
                   ),
                 ],
               ]),
@@ -344,7 +352,7 @@ class _HomeShellState extends State<HomeShell> {
               ),
             Flexible(
               flex: elsewhere ? 1 : 0,
-              child: _barTab(Icons.grid_view_rounded, 'More', elsewhere, () => _scaffold.currentState?.openDrawer(),
+              child: _barTab(Icons.grid_view_rounded, 'More'.tr, elsewhere, () => _scaffold.currentState?.openDrawer(),
                   dot: _status.unread > 0),
             ),
           ]),
@@ -364,13 +372,15 @@ class _HomeShellState extends State<HomeShell> {
               bottom: false,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                child: Row(children: [
-                  Expanded(
-                    child: Text('Version ${u.version} is available',
+                // the buttons drop to their own line when the words need the width
+                child: Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  SizedBox(
+                    width: MediaQuery.textScalerOf(context).scale(1) > 1.1 ? double.infinity : 170,
+                    child: Text('Version {0} is available'.trf([u.version]),
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   ),
-                  TextButton(onPressed: _status.openUpdate, child: const Text('Download')),
-                  TextButton(onPressed: _status.putOffUpdate, child: const Text('Later')),
+                  TextButton(onPressed: _status.openUpdate, child: Text('Download'.tr)),
+                  TextButton(onPressed: _status.putOffUpdate, child: Text('Later'.tr)),
                 ]),
               ),
             ),

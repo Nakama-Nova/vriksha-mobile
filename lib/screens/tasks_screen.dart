@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'new_task_screen.dart';
 import 'task_detail_screen.dart';
+import '../lang.dart';
 
 Color priorityColor(String p) => switch (p) {
       'urgent' => badRed,
@@ -49,21 +50,21 @@ Future<String?> _askReason(BuildContext context) {
   return showDialog<String>(
     context: context,
     builder: (c) => AlertDialog(
-      title: const Text('What is stopping it?'),
+      title: Text('What is stopping it?'.tr),
       content: TextField(
         controller: text,
         autofocus: true,
         maxLength: 500,
-        decoration: const InputDecoration(labelText: 'Reason'),
+        decoration: InputDecoration(labelText: 'Reason'.tr),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(c), child: Text('Cancel'.tr)),
         FilledButton(
           onPressed: () {
             final t = text.text.trim();
             if (t.isNotEmpty) Navigator.pop(c, t);
           },
-          child: const Text('Mark blocked'),
+          child: Text('Mark blocked'.tr),
         ),
       ],
     ),
@@ -124,7 +125,7 @@ class _TasksScreenState extends State<TasksScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: BrandAppBar(
-        title: _showTeam && hasTeam ? 'My team' : 'My tasks',
+        title: _showTeam && hasTeam ? 'My team'.tr : 'My tasks'.tr,
         onMenu: context.dependOnInheritedWidgetOfExactType<AppScope>()?.menu,
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -132,16 +133,16 @@ class _TasksScreenState extends State<TasksScreen> {
         foregroundColor: Colors.white,
         onPressed: _newTask,
         icon: const Icon(Icons.add),
-        label: const Text('New task'),
+        label: Text('New task'.tr),
       ),
       body: Column(children: [
         if (hasTeam)
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Mine')),
-                ButtonSegment(value: true, label: Text('Team')),
+              segments: [
+                ButtonSegment(value: false, label: Text('Mine'.tr)),
+                ButtonSegment(value: true, label: Text('Team'.tr)),
               ],
               selected: {_showTeam},
               onSelectionChanged: (s) => setState(() => _showTeam = s.first),
@@ -203,7 +204,7 @@ class TaskBoardViewState extends State<TaskBoardView> {
 
   Future<void> _open(TaskCard c) async {
     if (c.isJob) {
-      _say(context, 'This is a workshop job. Open it in Production on the workshop PC.');
+      _say(context, 'This is a workshop job. Open it in Production on the workshop PC.'.tr);
       return;
     }
     await Navigator.of(context).push(MaterialPageRoute(
@@ -227,14 +228,14 @@ class TaskBoardViewState extends State<TaskBoardView> {
         else if (board == null)
           const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
         else if (board.isEmpty)
-          const WarmCard(child: Text('Nothing on the board. Tap "New task" to add one.'))
+          WarmCard(child: Text('Nothing on the board. Tap "New task" to add one.'.tr))
         else
           for (final status in taskColumns)
             if (board.cardsIn(status).isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsets.only(bottom: 8, top: 4),
                 child: Row(children: [
-                  Text(columnLabel(status), style: serif(20)),
+                  Flexible(child: Text(columnLabel(status), style: serif(20))),
                   const SizedBox(width: 8),
                   StatusChip('${board.cardsIn(status).length}', columnColor(status)),
                 ]),
@@ -271,7 +272,7 @@ class TaskCardTile extends StatelessWidget {
               Expanded(child: Text(card.title, style: const TextStyle(fontWeight: FontWeight.w600))),
               if (card.isJob) ...[
                 const SizedBox(width: 8),
-                const StatusChip('Workshop job', brandBrown),
+                StatusChip('Workshop job'.tr, brandBrown),
               ] else if (card.priority == 'high' || card.priority == 'urgent') ...[
                 const SizedBox(width: 8),
                 StatusChip(priorityLabel(card.priority), priorityColor(card.priority)),
@@ -282,14 +283,14 @@ class TaskCardTile extends StatelessWidget {
               [
                 card.number,
                 if (card.peopleText.isNotEmpty) card.peopleText,
-                if (due.isNotEmpty) 'due $due',
+                if (due.isNotEmpty) 'due {0}'.trf([due]),
               ].where((t) => t.isNotEmpty).join('  ·  '),
               style: TextStyle(fontSize: 12, color: card.overdue ? badRed : textMuted),
             ),
             if (card.overdue)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 4),
-                child: Text('Overdue', style: TextStyle(fontSize: 12, color: badRed, fontWeight: FontWeight.w600)),
+                child: Text('Overdue'.tr, style: TextStyle(fontSize: 12, color: badRed, fontWeight: FontWeight.w600)),
               ),
             if (card.status == 'blocked' && card.blockedReason != null)
               Padding(
@@ -297,22 +298,25 @@ class TaskCardTile extends StatelessWidget {
                 child: Text(card.blockedReason!, style: const TextStyle(fontSize: 13, color: badRed)),
               ),
             if (card.isJob)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 6),
-                child: Text('Change it in Production', style: TextStyle(fontSize: 12, color: textMuted)),
+                child: Text('Change it in Production'.tr, style: TextStyle(fontSize: 12, color: textMuted)),
               )
             else
               Row(children: [
-                if (next != null)
-                  TextButton(onPressed: () => onMove(card, next.status), child: Text(next.label)),
-                const Spacer(),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: next == null ? null : TextButton(onPressed: () => onMove(card, next.status), child: Text(next.label)),
+                  ),
+                ),
                 PopupMenuButton<String>(
-                  tooltip: 'Move to',
+                  tooltip: 'Move to'.tr,
                   icon: const Icon(Icons.more_horiz, color: textMuted),
                   onSelected: (s) => onMove(card, s),
                   itemBuilder: (_) => [
                     for (final s in taskColumns)
-                      if (s != card.status) PopupMenuItem(value: s, child: Text('Move to ${columnLabel(s)}')),
+                      if (s != card.status) PopupMenuItem(value: s, child: Text('Move to {0}'.trf([columnLabel(s)]))),
                   ],
                 ),
               ]),
@@ -349,23 +353,23 @@ class TeamView extends StatelessWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [
                         Expanded(child: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600))),
-                        if (p.overdue > 0) StatusChip('${p.overdue} overdue', badRed),
+                        if (p.overdue > 0) StatusChip('{0} overdue'.trf([p.overdue]), badRed),
                       ]),
                       Text(p.role, style: const TextStyle(fontSize: 12, color: textMuted)),
                       const SizedBox(height: 8),
                       Wrap(spacing: 14, runSpacing: 4, children: [
                         for (final (label, n) in [
-                          ('To do', p.todo),
-                          ('In progress', p.inProgress),
-                          ('Blocked', p.blocked),
-                          ('In review', p.review),
-                          ('Done this week', p.doneLast7Days),
+                          ('To do'.tr, p.todo),
+                          ('In progress'.tr, p.inProgress),
+                          ('Blocked'.tr, p.blocked),
+                          ('In review'.tr, p.review),
+                          ('Done this week'.tr, p.doneLast7Days),
                         ])
                           Text('$label $n',
                               style: TextStyle(
                                 fontSize: 12,
-                                fontWeight: label == 'Blocked' && n > 0 ? FontWeight.w700 : FontWeight.w400,
-                                color: label == 'Blocked' && n > 0 ? badRed : textBrown,
+                                fontWeight: label == 'Blocked'.tr && n > 0 ? FontWeight.w700 : FontWeight.w400,
+                                color: label == 'Blocked'.tr && n > 0 ? badRed : textBrown,
                               )),
                       ]),
                     ]),

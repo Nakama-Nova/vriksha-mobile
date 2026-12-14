@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'theme.dart';
+import 'lang.dart';
 
 /// The brown header with a serif title (and optional sub-line / "← Back"). Its lower
 /// corners are rounded; [flat] leaves them square where the page carries the header on.
@@ -14,7 +15,8 @@ class BrandAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize =>
-      Size.fromHeight(back || subtitle != null ? 104 : 80);
+      Size.fromHeight((back && subtitle != null ? 126 : back || subtitle != null ? 106 : 80) +
+          90 * (scaled(WidgetsBinding.instance.platformDispatcher.textScaleFactor) - 1).clamp(0.0, 2.0));
 
   @override
   Widget build(BuildContext context) => Container(
@@ -30,9 +32,9 @@ class BrandAppBar extends StatelessWidget implements PreferredSizeWidget {
             if (back)
               InkWell(
                 onTap: () => Navigator.of(context).maybePop(),
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.only(bottom: 4),
-                  child: Text('←  Back', style: TextStyle(fontSize: 13, color: lineColor)),
+                  child: Text('←  Back'.tr, style: TextStyle(fontSize: 13, color: lineColor)),
                 ),
               ),
             Row(children: [
@@ -44,10 +46,17 @@ class BrandAppBar extends StatelessWidget implements PreferredSizeWidget {
                     child: Icon(Icons.menu, color: surfaceWarm),
                   ),
                 ),
-              Expanded(child: Text(title, style: serif(26, color: surfaceWarm))),
+              Expanded(
+                // one line, shrunk if it must, so the header keeps its height
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(title, style: serif(26, color: surfaceWarm)),
+                ),
+              ),
             ]),
             if (subtitle != null)
-              Text(subtitle!, style: const TextStyle(fontSize: 13, color: lineColor)),
+              Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: lineColor)),
           ],
         ),
       );
