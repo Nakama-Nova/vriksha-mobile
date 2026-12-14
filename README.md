@@ -1,5 +1,8 @@
 # Vriksha Desk
 
+> 🔎 **Find anything** across Vriksha Studios: [master search page](https://github.com/Nakama-Nova/nakamadesk-backend/blob/main/docs/SEARCH.md)  
+> Search words for this project: phone app, Android, APK, scan capture, alerts, attendance, Flutter
+
 The phone app for the Vriksha Studios shop (Flutter, Android). It mirrors the staff desk on the desktop, and it is where a piece is captured (photos or one video), uploaded straight to the shop's private file store, and followed while the workshop PC builds the 3D model. It also alerts staff to new orders, payments, low stock and finished scans.
 
 It talks to [nakamadesk-backend](https://github.com/Nakama-Nova/nakamadesk-backend). The workshop PC that turns the uploads into 3D models is [vriksha-scan](https://github.com/Nakama-Nova/vriksha-scan). The staff desk for the counter is [nakama-desktop](https://github.com/Nakama-Nova/nakama-desktop).
