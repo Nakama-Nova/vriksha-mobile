@@ -5,15 +5,16 @@ import 'package:flutter/material.dart';
 import '../kit.dart';
 import '../theme.dart';
 import 'bill_page.dart';
+import '../lang.dart';
 
-const _payWords = {'paid': 'Paid', 'partial': 'Part paid', 'pending': 'Not paid yet'};
+Map<String, String> get _payWords => {'paid': 'Paid'.tr, 'partial': 'Part paid'.tr, 'pending': 'Not paid yet'.tr};
 
 /// A deleted bill stays in the history, marked cancelled (the desktop's is_cancelled).
 bool isCancelled(Map sale) => '${sale['order_status'] ?? ''}' == 'cancelled';
 
 /// The word and colour the desktop shows beside a bill.
 String payWord(Map sale) {
-  if (isCancelled(sale)) return 'Cancelled';
+  if (isCancelled(sale)) return 'Cancelled'.tr;
   final s = '${sale['payment_status'] ?? 'pending'}';
   return _payWords[s] ?? s;
 }
@@ -65,7 +66,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Bill history',
+        title: 'Bill history'.tr,
         body: Loader<List>(
           key: ValueKey('$_gen$_day'),
           load: (api) async => (await api.getJson('/sales', {'limit': '100', 'date': ?(_day == null ? null : isoDate(_day!))})) as List,
@@ -75,13 +76,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _pick,
                   icon: const Icon(Icons.calendar_today, size: 18),
-                  label: Text(_day == null ? 'Filter by date' : niceDate(_day!)),
+                  label: Text(_day == null ? 'Filter by date'.tr : niceDate(_day!)),
                 ),
               ),
-              if (_day != null) TextButton(onPressed: () => setState(() => _day = null), child: const Text('Clear')),
+              if (_day != null) TextButton(onPressed: () => setState(() => _day = null), child: Text('Clear'.tr)),
             ]),
             gap(12),
-            if (rows.isEmpty) hint('No bills found.'),
+            if (rows.isEmpty) hint('No bills found.'.tr),
             for (final r in rows.cast<Map>())
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),

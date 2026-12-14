@@ -4,6 +4,7 @@ import '../dues.dart';
 import '../kit.dart';
 import '../theme.dart';
 import '../whatsapp.dart';
+import '../lang.dart';
 
 /// Buyers: the customer list, searchable; add, edit, delete.
 class BuyersScreen extends StatefulWidget {
@@ -18,13 +19,13 @@ class _BuyersScreenState extends State<BuyersScreen> {
   bool _owingOnly = false;
 
   List<F> _fields([Map? c]) => [
-        F('name', 'Name', initial: c?['name'], required: true, hint: 'e.g. Ramesh Kumar'),
-        F('phone', 'Phone', initial: c?['phone']),
-        F('address', 'Address', initial: c?['address']),
+        F('name', 'Name'.tr, initial: c?['name'], required: true, hint: 'e.g. Ramesh Kumar'.tr),
+        F('phone', 'Phone'.tr, initial: c?['phone']),
+        F('address', 'Address'.tr, initial: c?['address']),
       ];
 
   Future<void> _save([Map? c]) async {
-    final v = await showForm(context, c == null ? 'Add buyer' : 'Edit buyer', _fields(c));
+    final v = await showForm(context, c == null ? 'Add buyer'.tr : 'Edit buyer'.tr, _fields(c));
     if (v == null || !mounted) return;
     final api = AppScope.of(context).session.api;
     if (await guard(
@@ -32,15 +33,15 @@ class _BuyersScreenState extends State<BuyersScreen> {
         () async => c == null
             ? api.postJson('/customers', v)
             : api.putJson('/customers/${c['id']}', v),
-        done: 'Saved')) {
+        done: 'Saved'.tr)) {
       setState(() => _gen++);
     }
   }
 
   Future<void> _delete(Map c) async {
-    if (!await confirm(context, 'Delete buyer', 'Delete ${c['name']}?', ok: 'Delete') || !mounted) return;
+    if (!await confirm(context, 'Delete buyer'.tr, 'Delete {0}?'.trf([c['name']]), ok: 'Delete'.tr) || !mounted) return;
     if (await guard(context, () async => AppScope.of(context).session.api.deleteJson('/customers/${c['id']}'),
-        done: 'Deleted')) {
+        done: 'Deleted'.tr)) {
       setState(() => _gen++);
     }
   }
@@ -52,13 +53,13 @@ class _BuyersScreenState extends State<BuyersScreen> {
           title: '${r['name']}',
           lines: [
             '${r['phone'] ?? ''}',
-            '${owed.bills.length} unpaid ${owed.bills.length == 1 ? 'bill' : 'bills'} · open ${owed.days} days',
+            '{0} unpaid {1} · open {2} days'.trf([owed.bills.length, owed.bills.length == 1 ? 'bill'.tr : 'bills'.tr, owed.days]),
           ],
           trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(rupees(owed.total), style: const TextStyle(fontWeight: FontWeight.w600, color: badRed)),
             TextButton(
               onPressed: () => openWhatsApp(context, r['phone'] as String?, reminderText(r['name'], owed)),
-              child: const Text('Remind'),
+              child: Text('Remind'.tr),
             ),
           ]),
         ),
@@ -69,8 +70,8 @@ class _BuyersScreenState extends State<BuyersScreen> {
     final session = AppScope.of(context).session;
     final canEdit = session.can('sales:customer:write');
     return Screen(
-      title: 'Buyers',
-      fab: canEdit ? addFab('Add buyer', _save) : null,
+      title: 'Buyers'.tr,
+      fab: canEdit ? addFab('Add buyer'.tr, _save) : null,
       body: Loader<(List, List)>(
         key: ValueKey('$_gen$_owingOnly'),
         // the bills are fetched only when asked who owes
@@ -83,18 +84,18 @@ class _BuyersScreenState extends State<BuyersScreen> {
               .where((r) => '${r['name']}'.toLowerCase().contains(q) || '${r['phone'] ?? ''}'.contains(q))
               .toList();
           return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
-            searchBox((v) => setState(() => _q = v), 'Search by name or phone'),
+            searchBox((v) => setState(() => _q = v), 'Search by name or phone'.tr),
             if (session.can('sales:sale:read'))
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Only those who owe money'),
+                title: Text('Only those who owe money'.tr),
                 value: _owingOnly,
                 onChanged: (v) => setState(() => _owingOnly = v),
               ),
             gap(12),
             if (_owingOnly && shown.isNotEmpty)
-              hint('${rupees(shown.fold<double>(0, (t, r) => t + dues['${r['id']}']!.total))} to collect, longest unpaid first.'),
-            if (shown.isEmpty) hint(_owingOnly ? 'Nobody here owes money.' : 'No buyers found.'),
+              hint('{0} to collect, longest unpaid first.'.trf([rupees(shown.fold<double>(0, (t, r) => t + dues['${r['id']}']!.total))])),
+            if (shown.isEmpty) hint(_owingOnly ? 'Nobody here owes money.'.tr : 'No buyers found.'.tr),
             if (_owingOnly)
               for (final r in shown) _owingCard(r, dues['${r['id']}']!),
             for (final r in _owingOnly ? const <Map>[] : shown)
@@ -105,8 +106,8 @@ class _BuyersScreenState extends State<BuyersScreen> {
                   lines: ['${r['phone'] ?? ''}', '${r['address'] ?? ''}'],
                   onTap: canEdit
                       ? () => actionSheet(context, '${r['name']}', [
-                            ('Edit', () => _save(r)),
-                            ('Delete', () => _delete(r)),
+                            ('Edit'.tr, () => _save(r)),
+                            ('Delete'.tr, () => _delete(r)),
                           ])
                       : null,
                 ),

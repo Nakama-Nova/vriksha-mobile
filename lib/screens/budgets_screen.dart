@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import '../theme.dart';
+import '../lang.dart';
 
-const _categoryWords = {'machines': 'Machines', 'raw_materials': 'Raw materials'};
-const _stateWords = {'ok': 'On track', 'warning': 'Nearly used', 'over': 'Over budget', 'no_budget': 'No budget'};
-const _months = [
-  'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December',
+Map<String, String> get _categoryWords => {'machines': 'Machines'.tr, 'raw_materials': 'Raw materials'.tr};
+Map<String, String> get _stateWords => {'ok': 'On track'.tr, 'warning': 'Nearly used'.tr, 'over': 'Over budget'.tr, 'no_budget': 'No budget'.tr};
+List<String> get _months => [
+  'January'.tr, 'February'.tr, 'March'.tr, 'April'.tr, 'May'.tr, 'June'.tr, 'July'.tr, 'August'.tr, 'September'.tr, 'October'.tr, 'November'.tr, 'December'.tr,
 ];
 
 String categoryWord(Object? c) => _categoryWords['$c'] ?? '$c';
@@ -22,18 +23,18 @@ Color stateColour(String state) => switch (state) {
 String periodLabel(String period, Object? start) {
   final d = DateTime.tryParse('${start ?? ''}');
   if (d == null) return '';
-  if (period == 'financial_year') return 'Year ${d.year}–${((d.year + 1) % 100).toString().padLeft(2, '0')}';
+  if (period == 'financial_year') return 'Year {0}–{1}'.trf([d.year, ((d.year + 1) % 100).toString().padLeft(2, '0')]);
   return '${_months[d.month - 1]} ${d.year}';
 }
 
 /// (percent used, state, words) for a budget of [amount] with [spent] used so far; the
 /// same rule as the desktop: amber from 80%, red when all of it is used.
 (double, String, String) usageText(double amount, double spent) {
-  if (amount <= 0) return (0, 'no_budget', 'No budget set');
+  if (amount <= 0) return (0, 'no_budget', 'No budget set'.tr);
   final pct = spent / amount * 100;
   final state = spent >= amount ? 'over' : (pct >= 80 ? 'warning' : 'ok');
   final left = amount - spent;
-  return (pct, state, '${pct.toStringAsFixed(0)}% used · ${left >= 0 ? '${rupees(left)} left' : '${rupees(-left)} over'}');
+  return (pct, state, '{0}% used · {1}'.trf([pct.toStringAsFixed(0), left >= 0 ? '{0} left'.trf([rupees(left)]) : '{0} over'.trf([rupees(-left)])]));
 }
 
 double _num(Object? v) => double.tryParse('${v ?? ''}') ?? 0;
@@ -52,10 +53,10 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
   Future<void> _set(Map s) async {
     final v = await showForm(
       context,
-      'Budget: ${categoryWord(s['category'])} · ${periodLabel('${s['period']}', s['period_start'])}',
+      'Budget: {0} · {1}'.trf([categoryWord(s['category']), periodLabel('${s['period']}', s['period_start'])]),
       [
-        F('amount', 'Budget', kind: K.money, initial: s['amount'], hint: 'Spent so far ${rupees(s['spent'])}'),
-        F('notes', 'Note', initial: s['notes'], hint: 'optional'),
+        F('amount', 'Budget'.tr, kind: K.money, initial: s['amount'], hint: 'Spent so far {0}'.trf([rupees(s['spent'])])),
+        F('notes', 'Note'.tr, initial: s['notes'], hint: 'optional'),
       ],
     );
     if (v == null || !mounted) return;
@@ -69,7 +70,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
               'amount': '${v['amount'] ?? 0}',
               'notes': v['notes'],
             }),
-        done: 'Budget saved')) {
+        done: 'Budget saved'.tr)) {
       setState(() => _gen++);
     }
   }
@@ -77,12 +78,12 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
   Future<void> _remove(Map s) async {
     final ok = await confirm(
         context,
-        'Remove budget',
-        'Remove the ${categoryWord(s['category']).toLowerCase()} budget for ${periodLabel('${s['period']}', s['period_start'])}? What was spent is not touched.',
-        ok: 'Remove');
+        'Remove budget'.tr,
+        'Remove the {0} budget for {1}? What was spent is not touched.'.trf([categoryWord(s['category']).toLowerCase(), periodLabel('${s['period']}', s['period_start'])]),
+        ok: 'Remove'.tr);
     if (!ok || !mounted) return;
     final api = AppScope.of(context).session.api;
-    if (await guard(context, () async => api.deleteJson('/budgets/${s['id']}'), done: 'Budget removed')) {
+    if (await guard(context, () async => api.deleteJson('/budgets/${s['id']}'), done: 'Budget removed'.tr)) {
       setState(() => _gen++);
     }
   }
@@ -101,7 +102,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
           Text('${categoryWord(s['category'])} · ${periodLabel('${s['period']}', s['period_start'])}',
               style: const TextStyle(fontWeight: FontWeight.w600)),
           gap(6),
-          Text('${rupees(spent)}${amount > 0 ? '  of  ${rupees(amount)}' : ''}',
+          Text('${rupees(spent)}${amount > 0 ? '  of  {0}'.trf([rupees(amount)]) : ''}',
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
           gap(8),
           LinearProgressIndicator(
@@ -115,13 +116,13 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
           Text(words, style: TextStyle(color: colour, fontWeight: FontWeight.w600)),
           gap(4),
           Text(
-            '${s['category'] == 'machines' ? 'Machines are worth ' : 'Stock is worth '}${rupees(s['current_value'])} today',
+            '{0}{1} today'.trf([s['category'] == 'machines' ? 'Machines are worth '.tr : 'Stock is worth '.tr, rupees(s['current_value'])]),
             style: const TextStyle(color: textMuted, fontSize: 13),
           ),
           if (owner)
             Align(
               alignment: Alignment.centerLeft,
-              child: TextButton(onPressed: () => _set(s), child: Text(amount > 0 ? 'Change budget' : 'Set a budget')),
+              child: TextButton(onPressed: () => _set(s), child: Text(amount > 0 ? 'Change budget'.tr : 'Set a budget'.tr)),
             ),
         ]),
       ),
@@ -132,7 +133,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
   Widget build(BuildContext context) {
     final owner = AppScope.of(context).session.can('budgets:budget:write');
     return Screen(
-      title: 'Budgets',
+      title: 'Budgets'.tr,
       body: Loader<(List, List)>(
         key: ValueKey(_gen),
         load: (api) async => (await api.getJson('/budgets/current') as List, await api.getJson('/budgets/', {'limit': '200'}) as List),
@@ -141,7 +142,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
           final hot = [for (final s in current) if (s['state'] == 'warning' || s['state'] == 'over') s];
           return ListView(padding: const EdgeInsets.all(16), children: [
             hint('A budget is a guide: buying is never stopped when one is used up. The bar turns amber at 80% and red when it is all used.'
-                '${owner ? " Tap a card's button to set or change its budget." : ''}'),
+                '{0}'.trf([owner ? " Tap a card's button to set or change its budget.".tr : ''])),
             if (hot.isNotEmpty) ...[
               gap(12),
               Container(
@@ -161,23 +162,23 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
             gap(12),
             for (final s in current) ...[_card(s, owner), gap(10)],
             gap(6),
-            heading('Every budget set'),
-            if (all.isEmpty) hint('No budgets set yet.'),
+            heading('Every budget set'.tr),
+            if (all.isEmpty) hint('No budgets set yet.'.tr),
             for (final s in all)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: RowCard(
                   title: '${periodLabel('${s['period']}', s['period_start'])} · ${categoryWord(s['category'])}',
                   lines: [
-                    'Budget ${s['amount'] == null ? '—' : rupees(s['amount'])} · spent ${rupees(s['spent'])}'
-                        '${s['remaining'] == null ? '' : ' · left ${rupees(s['remaining'])}'}',
+                    'Budget {0} · spent {1}'
+                        '{2}'.trf([s['amount'] == null ? '—' : rupees(s['amount']), rupees(s['spent']), s['remaining'] == null ? '' : ' · left {0}'.trf([rupees(s['remaining'])])]),
                   ],
                   trailing: Text(_stateWords['${s['state']}'] ?? '${s['state']}',
                       style: TextStyle(color: stateColour('${s['state']}'), fontWeight: FontWeight.w600, fontSize: 12)),
                   onTap: owner && s['id'] != null
-                      ? () => actionSheet(context, '${categoryWord(s['category'])} budget', [
-                            ('Change budget', () => _set(s)),
-                            ('Remove budget', () => _remove(s)),
+                      ? () => actionSheet(context, '{0} budget'.trf([categoryWord(s['category'])]), [
+                            ('Change budget'.tr, () => _set(s)),
+                            ('Remove budget'.tr, () => _remove(s)),
                           ])
                       : null,
                 ),

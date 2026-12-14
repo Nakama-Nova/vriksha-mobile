@@ -1,6 +1,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'notices.dart';
+import 'lang.dart';
 
 /// System notifications on the phone, from [flutter_local_notifications]. No Google or
 /// Firebase account is involved: the app (and a background task) asks the shop's own
@@ -9,14 +10,14 @@ class SystemAlerts implements Alerter {
   SystemAlerts._();
   static final SystemAlerts instance = SystemAlerts._();
 
-  static const _channel = AndroidNotificationDetails(
+  static AndroidNotificationDetails get _channel => AndroidNotificationDetails(
     'shop',
-    'Shop updates',
-    channelDescription: 'Website orders, money received, low stock, finished 3D scans, app updates',
+    'Shop updates'.tr,
+    channelDescription: 'Website orders, money received, low stock, finished 3D scans, app updates'.tr,
     importance: Importance.high,
     priority: Priority.high,
   );
-  static const _details = NotificationDetails(android: _channel);
+  static NotificationDetails get _details => NotificationDetails(android: _channel);
   static const atMostSeparate = 3; // more than this at once is one summary
 
   final _plugin = FlutterLocalNotificationsPlugin();
@@ -54,9 +55,9 @@ class SystemAlerts implements Alerter {
     if (fresh.length > atMostSeparate) {
       await _plugin.show(
         id: 1,
-        title: '${fresh.length} new notifications',
-        body: '${fresh.take(atMostSeparate).map((n) => n.title).join('\n')}\n'
-            'and ${fresh.length - atMostSeparate} more',
+        title: '{0} new notifications'.trf([fresh.length]),
+        body: '{0}\n'
+            'and {1} more'.trf([fresh.take(atMostSeparate).map((n) => n.title).join('\n'), fresh.length - atMostSeparate]),
         notificationDetails: _details,
         payload: 'list',
       );
@@ -77,8 +78,8 @@ class SystemAlerts implements Alerter {
     await init();
     await _plugin.show(
       id: 2,
-      title: 'Update available: Vriksha Desk $version',
-      body: 'Open the app to download it.',
+      title: 'Update available: Vriksha Desk {0}'.trf([version]),
+      body: 'Open the app to download it.'.tr,
       notificationDetails: _details,
       payload: 'update',
     );

@@ -7,30 +7,32 @@ import '../kit.dart';
 import '../theme.dart';
 import 'demolition_screen.dart' show word;
 import 'documents_page.dart' show checkDocument, docType;
+import '../lang.dart';
 
 // Pictures of a demolition site (for example from a GPS map camera app): a wall of
 // thumbnails, adding several at once, and one picture large with its caption, time,
 // place and map link. The desktop's demolition_photos.
 
-const stages = <(String, Object?)>[
-  ('Before', 'before'), ('During the work', 'during'), ('After clearing', 'after'),
-  ('Something that came out', 'item'), ('A paper or slip', 'paper'),
+List<(String, Object?)> get stages => <(String, Object?)>[
+  ('Before'.tr, 'before'), ('During the work'.tr, 'during'), ('After clearing'.tr, 'after'),
+  ('Something that came out'.tr, 'item'), ('A paper or slip'.tr, 'paper'),
 ];
 
-const _placeFrom = {'file': 'saved in the file', 'stamp': 'read off the printed stamp: please check it', 'typed': 'typed in'};
+Map<String, String> get _placeFrom =>
+    {'file': 'saved in the file'.tr, 'stamp': 'read off the printed stamp: please check it'.tr, 'typed': 'typed in'.tr};
 
 String placeText(Map photo) {
-  if (photo['latitude'] == null) return 'No place could be read. Press Set the place and type what is printed on the picture.';
+  if (photo['latitude'] == null) return 'No place could be read. Press Set the place and type what is printed on the picture.'.tr;
   final how = _placeFrom[photo['place_from']];
-  return 'At ${numOf(photo['latitude']).toStringAsFixed(6)}, ${numOf(photo['longitude']).toStringAsFixed(6)}'
-      '${how == null ? '' : '  ($how)'}';
+  return 'At {0}, {1}'
+      '{2}'.trf([numOf(photo['latitude']).toStringAsFixed(6), numOf(photo['longitude']).toStringAsFixed(6), how == null ? '' : '  ($how)']);
 }
 
 /// What is written under a picture: its caption or stage, and the day it was taken.
 String captionOf(Map photo) {
   final day = '${photo['taken_at'] ?? photo['created_at'] ?? ''}';
   return '${photo['caption'] ?? word(stages, photo['stage'])}\n'
-      '${day.length > 10 ? day.substring(0, 10) : day}${photo['latitude'] != null ? '  · placed' : ''}';
+      '${day.length > 10 ? day.substring(0, 10) : day}${photo['latitude'] != null ? '  · placed'.tr : ''}';
 }
 
 Uri mapLink(Object? latitude, Object? longitude) {
@@ -40,7 +42,7 @@ Uri mapLink(Object? latitude, Object? longitude) {
 
 Future<void> openMap(BuildContext c, Object? latitude, Object? longitude) async {
   if (!await launchUrl(mapLink(latitude, longitude), mode: LaunchMode.externalApplication) && c.mounted) {
-    snack(c, 'The map could not be opened.');
+    snack(c, 'The map could not be opened.'.tr);
   }
 }
 
@@ -78,15 +80,15 @@ List<Widget> pictureSlivers(BuildContext context, List<Map> photos,
           if (mayWrite)
             Align(
               alignment: Alignment.centerLeft,
-              child: FilledButton(onPressed: sending ? null : add, child: const Text('Add pictures')),
+              child: FilledButton(onPressed: sending ? null : add, child: Text('Add pictures'.tr)),
             ),
           gap(),
           hint(sending
-              ? 'Sending the pictures...'
+              ? 'Sending the pictures...'.tr
               : photos.isEmpty
                   ? 'No pictures yet. Add the ones from your GPS map camera app: the place printed on them is read '
-                      'automatically. A sharp, full-size picture reads best.'
-                  : 'Tap a picture to see it large.'),
+                      'automatically. A sharp, full-size picture reads best.'.tr
+                  : 'Tap a picture to see it large.'.tr),
         ]),
       ),
       SliverPadding(
@@ -126,7 +128,7 @@ class _Picture extends StatefulWidget {
 class _PictureState extends State<_Picture> {
   late final _bytes = AppScope.of(context).session.api.getBytes('/demolition/photos/${widget.id}/image');
 
-  Widget get _broken => const Center(child: Text('This picture cannot be shown here.', textAlign: TextAlign.center));
+  Widget get _broken => Center(child: Text('This picture cannot be shown here.'.tr, textAlign: TextAlign.center));
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
@@ -147,21 +149,21 @@ class PictureScreen extends StatelessWidget {
   final bool mayWrite;
 
   Future<void> _remove(BuildContext context) async {
-    if (!await confirm(context, 'Remove picture', 'Remove this picture for good?', ok: 'Remove') || !context.mounted) return;
+    if (!await confirm(context, 'Remove picture'.tr, 'Remove this picture for good?'.tr, ok: 'Remove'.tr) || !context.mounted) return;
     final api = AppScope.of(context).session.api;
-    if (await guard(context, () async => await api.deleteJson('/demolition/photos/${photo['id']}'), done: 'Removed') && context.mounted) {
+    if (await guard(context, () async => await api.deleteJson('/demolition/photos/${photo['id']}'), done: 'Removed'.tr) && context.mounted) {
       Navigator.pop(context, true);
     }
   }
 
   /// The place typed or pasted from the stamp on the picture.
   Future<void> _place(BuildContext context) async {
-    final v = await showForm(context, 'Place of the picture', const [
-      F('text', 'Lat and Long printed on it', required: true, hint: 'Lat 13.440123 Long 79.550456'),
+    final v = await showForm(context, 'Place of the picture'.tr, [
+      F('text', 'Lat and Long printed on it'.tr, required: true, hint: 'Lat 13.440123 Long 79.550456'.tr),
     ]);
     if (v == null || !context.mounted) return;
     final api = AppScope.of(context).session.api;
-    if (await guard(context, () async => await api.putJson('/demolition/photos/${photo['id']}/place', v), done: 'Place saved') &&
+    if (await guard(context, () async => await api.putJson('/demolition/photos/${photo['id']}/place', v), done: 'Place saved'.tr) &&
         context.mounted) {
       Navigator.pop(context, true);
     }
@@ -172,20 +174,20 @@ class PictureScreen extends StatelessWidget {
     final placed = photo['latitude'] != null;
     final taken = '${photo['taken_at'] ?? ''}'.replaceFirst('T', ' ');
     return Screen(
-      title: 'Picture',
+      title: 'Picture'.tr,
       body: ListView(padding: const EdgeInsets.all(16), children: [
         SizedBox(height: 420, child: InteractiveViewer(child: _Picture(photo['id'], width: 1600, fit: BoxFit.contain))),
         gap(),
         SelectableText([
           '${word(stages, photo['stage'])}${photo['caption'] == null ? '' : ': ${photo['caption']}'}',
-          if (taken.isNotEmpty) 'Taken ${taken.length > 16 ? taken.substring(0, 16) : taken}',
+          if (taken.isNotEmpty) 'Taken {0}'.trf([taken.length > 16 ? taken.substring(0, 16) : taken]),
           placeText(photo),
         ].join('\n')),
         gap(),
         Wrap(spacing: 10, runSpacing: 8, children: [
-          if (placed) OutlinedButton(onPressed: () => openMap(context, photo['latitude'], photo['longitude']), child: const Text('Open on map')),
-          if (mayWrite) OutlinedButton(onPressed: () => _place(context), child: Text(placed ? 'Correct the place' : 'Set the place')),
-          if (mayWrite) OutlinedButton(onPressed: () => _remove(context), child: const Text('Remove picture')),
+          if (placed) OutlinedButton(onPressed: () => openMap(context, photo['latitude'], photo['longitude']), child: Text('Open on map'.tr)),
+          if (mayWrite) OutlinedButton(onPressed: () => _place(context), child: Text(placed ? 'Correct the place'.tr : 'Set the place'.tr)),
+          if (mayWrite) OutlinedButton(onPressed: () => _remove(context), child: Text('Remove picture'.tr)),
         ]),
       ]),
     );

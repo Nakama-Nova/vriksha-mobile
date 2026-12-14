@@ -8,6 +8,7 @@ import '../widgets.dart';
 import '../whatsapp.dart';
 import 'bill_lines.dart';
 import 'till_screen.dart';
+import '../lang.dart';
 
 /// Places that can sell at a counter: those with a till, or a shop (the desktop's rule).
 List<Map> sellingPlaces(List<Map> places) =>
@@ -128,7 +129,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
 
   Future<void> _lookup() async {
     final phone = _phone.text.trim();
-    if (phone.isEmpty) return snack(context, 'Enter a phone number first.');
+    if (phone.isEmpty) return snack(context, 'Enter a phone number first.'.tr);
     final api = AppScope.of(context).session.api;
     try {
       final c = await api.getJson('/customers/search', {'phone': phone});
@@ -136,19 +137,19 @@ class _NewBillScreenState extends State<NewBillScreen> {
       if (c is Map) {
         setState(() => _buyer = (phone, c['gstin'] as String?));
         _name.text = '${c['name'] ?? ''}';
-        snack(context, 'Buyer found: ${c['name']}');
+        snack(context, 'Buyer found: {0}'.trf([c['name']]));
       }
     } on ApiException catch (e) {
       if (!mounted) return;
-      snack(context, e.status == 404 ? "No buyer found. Enter the name and we'll save a new record." : e.message);
+      snack(context, e.status == 404 ? "No buyer found. Enter the name and we'll save a new record.".tr : e.message);
     }
   }
 
   Future<void> _create() async {
     final phone = _phone.text.trim(), name = _name.text.trim();
-    if (phone.isEmpty) return snack(context, "Please enter the buyer's phone number.");
-    if (name.isEmpty) return snack(context, "Please enter the buyer's name.");
-    if (_cart.isEmpty) return snack(context, 'Please add at least one item.');
+    if (phone.isEmpty) return snack(context, "Please enter the buyer's phone number.".tr);
+    if (name.isEmpty) return snack(context, "Please enter the buyer's name.".tr);
+    if (_cart.isEmpty) return snack(context, 'Please add at least one item.'.tr);
     final api = AppScope.of(context).session.api;
     setState(() => _busy = true);
     Map? sale;
@@ -175,13 +176,13 @@ class _NewBillScreenState extends State<NewBillScreen> {
     await showDialog<void>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Bill created'),
-        content: Text('Bill ${sale!['invoice_number']}\nTotal ${rupees(sale!['total_amount'])}'),
+        title: Text('Bill created'.tr),
+        content: Text('Bill {0}\nTotal {1}'.trf([sale!['invoice_number'], rupees(sale!['total_amount'])])),
         actions: [
           TextButton(
               onPressed: () => sendBillOnWhatsApp(context, api, sale!, name: name, phone: phone),
-              child: const Text('Send on WhatsApp')),
-          TextButton(onPressed: () => Navigator.pop(d), child: const Text('OK')),
+              child: Text('Send on WhatsApp'.tr)),
+          TextButton(onPressed: () => Navigator.pop(d), child: Text('OK'.tr)),
         ],
       ),
     );
@@ -199,7 +200,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
     final tax = _tax;
     final away = goesAway(_shopState, _buyer.$1 == _phone.text.trim() ? _buyer.$2 : null);
     return Screen(
-      title: 'New bill',
+      title: 'New bill'.tr,
       body: Column(children: [
         Expanded(
           child: ListView(padding: const EdgeInsets.all(16), children: [
@@ -209,21 +210,21 @@ class _NewBillScreenState extends State<NewBillScreen> {
                   controller: _phone,
                   keyboardType: TextInputType.phone,
                   onChanged: (_) => setState(() {}), // the tax shown follows the buyer
-                  decoration: const InputDecoration(labelText: 'Buyer phone'),
+                  decoration: InputDecoration(labelText: 'Buyer phone'.tr),
                 ),
               ),
               const SizedBox(width: 10),
-              OutlinedButton(onPressed: _lookup, child: const Text('Search')),
+              OutlinedButton(onPressed: _lookup, child: Text('Search'.tr)),
             ]),
             gap(),
-            TextField(controller: _name, decoration: const InputDecoration(labelText: 'Buyer name')),
+            TextField(controller: _name, decoration: InputDecoration(labelText: 'Buyer name'.tr)),
             gap(14),
             if (_sellers.length >= 2) ...[
               DropdownButtonFormField<String>(
                 key: ValueKey('from$_soldFrom'),
                 initialValue: _soldFrom,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Sold from'),
+                decoration: InputDecoration(labelText: 'Sold from'.tr),
                 items: [for (final p in _sellers) DropdownMenuItem(value: '${p['id']}', child: Text('${p['name']}'))],
                 onChanged: (v) => setState(() {
                   _lastPlace = v;
@@ -253,21 +254,21 @@ class _NewBillScreenState extends State<NewBillScreen> {
                   return TextField(
                     controller: ctl,
                     focusNode: focus,
-                    decoration: const InputDecoration(
-                        labelText: 'Search item', prefixIcon: Icon(Icons.search)),
+                    decoration: InputDecoration(
+                        labelText: 'Search item'.tr, prefixIcon: Icon(Icons.search)),
                   );
                 },
               ),
             gap(),
             Wrap(spacing: 10, runSpacing: 8, children: [
-              OutlinedButton(onPressed: () => _addOwn(() => addTimber(context, _soldFrom)), child: const Text('Add timber')),
+              OutlinedButton(onPressed: () => _addOwn(() => addTimber(context, _soldFrom)), child: Text('Add timber'.tr)),
               if (AppScope.of(context).session.can('demolition:building:write'))
                 OutlinedButton(
                     onPressed: () => _addOwn(() => addRecovered(context, {for (final l in _cart) l.id})),
-                    child: const Text('Add recovered')),
+                    child: Text('Add recovered'.tr)),
             ]),
             gap(14),
-            if (_cart.isEmpty) hint('No items yet. Search above and tap a product to add it.'),
+            if (_cart.isEmpty) hint('No items yet. Search above and tap a product to add it.'.tr),
             for (final l in _cart)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -275,7 +276,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                   title: l.name,
                   lines: [
                     if (l.server == null)
-                      '${rupees(l.price)} each · ${rupees(l.base + l.tax)}'
+                      '{0} each · {1}'.trf([rupees(l.price), rupees(l.base + l.tax)])
                     else ...[
                       l.tag,
                       '${l.unit == null ? '' : '${rupees(l.price)}/${l.unit} · '}${rupees(l.base + l.tax)}',
@@ -303,26 +304,29 @@ class _NewBillScreenState extends State<NewBillScreen> {
         ActionBar(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (tax > 0) ...[
-              kv('Subtotal', rupees(_subtotal)),
+              kv('Subtotal'.tr, rupees(_subtotal)),
               if (away)
-                kv('IGST', rupees(tax))
+                kv('IGST'.tr, rupees(tax))
               else ...[
-                kv('CGST', rupees(tax / 2)),
-                kv('SGST', rupees(tax / 2)),
+                kv('CGST'.tr, rupees(tax / 2)),
+                kv('SGST'.tr, rupees(tax / 2)),
               ],
             ],
-            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text('Total ${rupees(_subtotal + tax)}', style: serif(24, color: okGreen)),
-              Row(children: [
-                TextButton(
-                    onPressed: _cart.isEmpty ? null : () => setState(() { _cart.clear(); _clientId = null; }),
-                    child: const Text('Clear')),
-                const SizedBox(width: 8),
-                FilledButton(
-                    onPressed: _busy ? null : _create,
-                    child: Text(_busy ? 'Creating…' : 'Create bill')),
+            SizedBox(
+              width: double.infinity,
+              // the buttons drop to their own line when the words need the width
+              child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text('Total {0}'.trf([rupees(_subtotal + tax)]), style: serif(24, color: okGreen)),
+                Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  TextButton(
+                      onPressed: _cart.isEmpty ? null : () => setState(() { _cart.clear(); _clientId = null; }),
+                      child: Text('Clear'.tr)),
+                  FilledButton(
+                      onPressed: _busy ? null : _create,
+                      child: Text(_busy ? 'Creating…'.tr : 'Create bill'.tr)),
+                ]),
               ]),
-            ]),
+            ),
           ]),
         ),
       ]),

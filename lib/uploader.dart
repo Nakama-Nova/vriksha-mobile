@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api.dart';
+import 'lang.dart';
 
 /// A photo or video chosen on the phone.
 class CaptureFile {
@@ -30,23 +31,23 @@ const _minPhotos = 8;
 /// desktop app) so nothing is created on the server for files it would refuse.
 String? captureProblem(String kind, String shape, List<CaptureFile> files) {
   if (files.isEmpty) {
-    return kind == 'photos' ? 'Take or choose a photo first.' : 'Record or choose a video first.';
+    return kind == 'photos' ? 'Take or choose a photo first.'.tr : 'Record or choose a video first.'.tr;
   }
   final photos = kind == 'photos';
-  if (!photos && files.length != 1) return 'Choose one video.';
+  if (!photos && files.length != 1) return 'Choose one video.'.tr;
   if (photos && shape != 'relief' && files.length < _minPhotos) {
-    return 'A full 3D object needs at least $_minPhotos photos, walking around it. For a flat carving, choose Flat carving.';
+    return 'A full 3D object needs at least {0} photos, walking around it. For a flat carving, choose Flat carving.'.trf([_minPhotos]);
   }
-  if (files.length > maxPhotos) return 'At most $maxPhotos photos in one scan.';
+  if (files.length > maxPhotos) return 'At most {0} photos in one scan.'.trf([maxPhotos]);
   final exts = photos ? const ['.jpg', '.jpeg', '.png'] : const ['.mp4', '.mov'];
   final biggest = photos ? 100 * _mb : 1024 * _mb;
   for (final f in files) {
     final n = f.name.toLowerCase();
     if (!exts.any(n.endsWith)) {
-      return '${f.name}: use ${exts.join(', ')} files for ${photos ? 'photos' : 'a video'}.';
+      return '{0}: use {1} files for {2}.'.trf([f.name, exts.join(', '), photos ? 'photos' : 'a video'.tr]);
     }
     if (f.size > biggest) {
-      return '${f.name} is too big (limit ${photos ? '100 MB a photo' : '1 GB for a video'}).';
+      return '{0} is too big (limit {1}).'.trf([f.name, photos ? '100 MB a photo'.tr : '1 GB for a video'.tr]);
     }
   }
   return null;
@@ -168,7 +169,7 @@ class ScanUploader {
     for (final f in files) {
       if (!await exists(f.path)) {
         throw UploadFailed(scanId,
-            '${f.name} is no longer on this phone. Discard this upload and take the photos again.');
+            '{0} is no longer on this phone. Discard this upload and take the photos again.'.trf([f.name]));
       }
     }
     final saved = await store?.load();

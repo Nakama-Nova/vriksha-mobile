@@ -5,6 +5,7 @@ import '../notices.dart';
 import '../shop_status.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../lang.dart';
 
 /// The list of what the shop wants you to know, and the app-update card when one is out.
 class NoticesScreen extends StatelessWidget {
@@ -30,7 +31,7 @@ class NoticesScreen extends StatelessWidget {
     String two(int n) => n.toString().padLeft(2, '0');
     final time = '${two(at.hour)}:${two(at.minute)}';
     if (at.year == today.year && at.month == today.month && at.day == today.day) return time;
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final months = ['Jan'.tr, 'Feb'.tr, 'Mar'.tr, 'Apr'.tr, 'May'.tr, 'Jun'.tr, 'Jul'.tr, 'Aug'.tr, 'Sep'.tr, 'Oct'.tr, 'Nov'.tr, 'Dec'.tr];
     return '${at.day} ${months[at.month - 1]} $time';
   }
 
@@ -42,12 +43,12 @@ class NoticesScreen extends StatelessWidget {
           final update = status.update;
           return Scaffold(
             backgroundColor: Colors.white,
-            appBar: BrandAppBar(title: 'Alerts', onMenu: context.dependOnInheritedWidgetOfExactType<AppScope>()?.menu),
+            appBar: BrandAppBar(title: 'Alerts'.tr, onMenu: context.dependOnInheritedWidgetOfExactType<AppScope>()?.menu),
             body: ListView(padding: const EdgeInsets.all(20), children: [
               if (update != null) ...[
                 WarmCard(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Update available: ${update.version}',
+                    Text('Update available: {0}'.trf([update.version]),
                         style: const TextStyle(fontWeight: FontWeight.w600)),
                     if (update.notes.isNotEmpty) ...[
                       const SizedBox(height: 4),
@@ -57,10 +58,10 @@ class NoticesScreen extends StatelessWidget {
                     Row(children: [
                       FilledButton(
                         onPressed: status.openUpdate,
-                        child: Text('Download (${update.sizeLabel})'),
+                        child: Text('Download ({0})'.trf([update.sizeLabel])),
                       ),
                       const SizedBox(width: 8),
-                      TextButton(onPressed: status.putOffUpdate, child: const Text('Later')),
+                      TextButton(onPressed: status.putOffUpdate, child: Text('Later'.tr)),
                     ]),
                   ]),
                 ),
@@ -68,19 +69,19 @@ class NoticesScreen extends StatelessWidget {
               ],
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Notify me on this phone'),
-                subtitle: const Text('Website orders, money received, low stock, finished 3D scans, task updates. '
-                    'Checked about every 15 minutes when the app is closed.',
+                title: Text('Notify me on this phone'.tr),
+                subtitle: Text('Website orders, money received, low stock, finished 3D scans, task updates. '
+                    'Checked about every 15 minutes when the app is closed.'.tr,
                     style: TextStyle(fontSize: 12)),
                 value: status.state.popups,
                 onChanged: status.setPopups,
               ),
               const Divider(),
               if (recent.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 32),
                   child: Center(
-                    child: Text('Nothing new yet.', style: TextStyle(color: textMuted)),
+                    child: Text('Nothing new yet.'.tr, style: TextStyle(color: textMuted)),
                   ),
                 ),
               for (final n in recent)

@@ -10,6 +10,7 @@ import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
 import 'places_screen.dart' show placeName;
+import '../lang.dart';
 
 const _open = 'pos:till:open';
 const _cashMove = 'pos:till:cash_move';
@@ -31,12 +32,12 @@ String? tidyClose(Map<String, Object?> v) {
   for (final d in denominations) {
     final n = v[d];
     if (n == null) continue;
-    if (n is! int || n < 0) return '₹ $d: a whole number of notes or coins.';
+    if (n is! int || n < 0) return '₹ {0}: a whole number of notes or coins.'.trf([d]);
     if (n > 0) counts[d] = n;
   }
   final typed = v['total'] as double?;
-  if (typed == null && denominations.every((d) => v[d] == null)) return 'Count the drawer, or type the total.';
-  if (typed != null && typed < 0) return 'The total cannot be negative.';
+  if (typed == null && denominations.every((d) => v[d] == null)) return 'Count the drawer, or type the total.'.tr;
+  if (typed != null && typed < 0) return 'The total cannot be negative.'.tr;
   final sum = countTotal(counts);
   final total = typed ?? sum.toDouble();
   v['counted_cash'] = total.toStringAsFixed(2);
@@ -46,19 +47,19 @@ String? tidyClose(Map<String, Object?> v) {
 
 String closePreview(Map<String, Object?> v) {
   final sum = countTotal({for (final d in denominations) if (v[d] case final int n) d: n});
-  return 'Counted total ${rupees(v['total'] ?? sum)}';
+  return 'Counted total {0}'.trf([rupees(v['total'] ?? sum)]);
 }
 
 /// What is wrong with a cash in or out, or null.
 String? cashProblem(Map<String, Object?> v) =>
     numOf(v['amount']) < 0.01 || '${v['reason'] ?? ''}'.trim().length < 3
-        ? 'Give an amount and a reason (at least 3 letters).'
+        ? 'Give an amount and a reason (at least 3 letters).'.tr
         : null;
 
 /// Why a till call did not go through, in words for the person at the counter.
 String tillReason(ApiException e) => switch (e.status) {
-      403 => 'You are not allowed to do this at this place.',
-      0 => 'No connection to the server. Tills need the server; try again when it is back.',
+      403 => 'You are not allowed to do this at this place.'.tr,
+      0 => 'No connection to the server. Tills need the server; try again when it is back.'.tr,
       _ => e.message,
     };
 
@@ -168,18 +169,19 @@ Future<void> _share(BuildContext c, List<ReportLine> lines) async {
         lines, await rootBundle.load('assets/fonts/Inter.ttf'), await rootBundle.load('assets/brand/logo.png'));
     await Printing.sharePdf(bytes: bytes, filename: 'till-${isoDate(DateTime.now())}.pdf');
   } catch (_) {
-    if (c.mounted) snack(c, 'Could not make the PDF. Try again.');
+    if (c.mounted) snack(c, 'Could not make the PDF. Try again.'.tr);
   }
 }
 
+// On screen the fixed headings are translated; lines with names and dates stay as the printed slip has them.
 Widget _reportLine(ReportLine l) => switch (l.$1) {
       'title' => const SizedBox.shrink(), // the sheet has its own title
       'rule' => const Divider(),
       'blank' => gap(),
-      'row' => kv(l.$2, l.$3),
-      'bold' => kv(l.$2, l.$3, color: brandBrown),
-      'head' => Text(l.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
-      _ => Text(l.$2),
+      'row' => kv(l.$2.tr, l.$3),
+      'bold' => kv(l.$2.tr, l.$3, color: brandBrown),
+      'head' => Text(l.$2.tr, style: const TextStyle(fontWeight: FontWeight.w700)),
+      _ => Text(l.$2.tr),
     };
 
 /// The till the next bill falls into, if it is one this person may open.
@@ -190,8 +192,8 @@ Map? tillTarget(List<Map> sellers, String? chosen, bool Function(Object? place) 
   return null;
 }
 
-String tillHintText(Map place) => 'No till is open at ${place['name']}. '
-    '${place['require_till'] == true ? 'Bills here are refused until you open it on the Till page.' : "Open it on the Till page so today's cash adds up."}';
+String tillHintText(Map place) => 'No till is open at {0}. '
+    '{1}'.trf([place['name'], place['require_till'] == true ? 'Bills here are refused until you open it on the Till page.'.tr : "Open it on the Till page so today's cash adds up.".tr]);
 
 /// New Bill's line when the place being sold from has a till and none is open. Tap to open it.
 class TillHint extends StatelessWidget {
@@ -300,28 +302,28 @@ class _TillScreenState extends State<TillScreen> {
   }
 
   Future<void> _openTill(String place) async {
-    final v = await showForm(context, 'Open till', const [F('float', 'Float counted into the drawer', kind: K.money)],
-        ok: 'Open till', check: (v) => numOf(v['float']) < 0 ? 'The float cannot be negative.' : null);
+    final v = await showForm(context, 'Open till'.tr, [F('float', 'Float counted into the drawer'.tr, kind: K.money)],
+        ok: 'Open till'.tr, check: (v) => numOf(v['float']) < 0 ? 'The float cannot be negative.'.tr : null);
     if (v == null || !mounted) return;
     await _run(
         (api) => api.postJson('/pos/sessions', {'plant_unit_id': place, 'opening_float': numOf(v['float']).toStringAsFixed(2)}),
-        done: 'Till opened');
+        done: 'Till opened'.tr);
   }
 
   Future<void> _cash(Map shift, String kind) async {
     final v = await showForm(
         context,
-        kind == 'pay_in' ? 'Put cash in' : 'Take cash out',
-        const [
-          F('amount', 'Amount', kind: K.money),
-          F('reason', 'Why', hint: 'e.g. float top-up, tea and sugar, bank drop'),
+        kind == 'pay_in' ? 'Put cash in'.tr : 'Take cash out'.tr,
+        [
+          F('amount', 'Amount'.tr, kind: K.money),
+          F('reason', 'Why'.tr, hint: 'e.g. float top-up, tea and sugar, bank drop'.tr),
         ],
         check: cashProblem);
     if (v == null || !mounted) return;
     await _run(
         (api) => api.postJson('/pos/sessions/${shift['id']}/cash',
             {'kind': kind, 'amount': numOf(v['amount']).toStringAsFixed(2), 'reason': v['reason']}),
-        done: 'Saved');
+        done: 'Saved'.tr);
   }
 
   Future<void> _close(Map shift, String name, bool manages) async {
@@ -330,15 +332,15 @@ class _TillScreenState extends State<TillScreen> {
     final expected = (shift['report'] as Map?)?['expected_cash'];
     final v = await showForm(
         context,
-        'Close the till',
+        'Close the till'.tr,
         [
-          for (final d in denominations) F(d, '₹ $d, how many', kind: K.number, initial: _count[d]),
-          F('total', 'Counted total', kind: K.money, initial: _count['total'], hint: 'Leave empty to use the count'),
-          F('note', 'Note', initial: _count['note'], hint: 'Needed only if the count differs'),
+          for (final d in denominations) F(d, '₹ {0}, how many'.trf([d]), kind: K.number, initial: _count[d]),
+          F('total', 'Counted total'.tr, kind: K.money, initial: _count['total'], hint: 'Leave empty to use the count'.tr),
+          F('note', 'Note'.tr, initial: _count['note'], hint: 'Needed only if the count differs'.tr),
         ],
-        ok: 'Close the till',
+        ok: 'Close the till'.tr,
         about: 'Count everything in the drawer, including the float you started with.'
-            '${manages ? ' The system expects ${rupees(expected)}.' : ''}',
+            '{0}'.trf([manages ? ' The system expects {0}.'.trf([rupees(expected)]) : '']),
         check: tidyClose,
         preview: closePreview);
     if (v == null || !mounted) return;
@@ -348,27 +350,27 @@ class _TillScreenState extends State<TillScreen> {
       z = await api.postJson('/pos/sessions/${shift['id']}/close',
           {'counted_cash': v['counted_cash'], 'count_breakdown': v['count_breakdown'], 'note': v['note']}) as Map;
       _count.clear();
-    }, done: 'Till closed');
+    }, done: 'Till closed'.tr);
     if (z != null && mounted) await _report(z!, name, showExpected: true);
   }
 
   Future<void> _report(Map shift, String place, {required bool showExpected}) {
     final lines = reportLines(shift, place, me: AppScope.of(context).session.userId, showExpected: showExpected);
-    return infoSheet(context, shift['status'] == 'closed' ? 'Z-report' : 'X-report', [
+    return infoSheet(context, shift['status'] == 'closed' ? 'Z-report'.tr : 'X-report'.tr, [
       for (final l in lines) _reportLine(l),
       gap(16),
       FilledButton.icon(
           onPressed: () => _share(context, lines),
           icon: const Icon(Icons.ios_share),
-          label: const Text('Share or print PDF')),
+          label: Text('Share or print PDF'.tr)),
     ]);
   }
 
   List<Widget> _shut(_Data d) => [
-        Text('No till is open at ${placeName(d.all, d.place)}. '
-            'Count the cash in the drawer and open it before the first bill.'),
+        Text('No till is open at {0}. '
+            'Count the cash in the drawer and open it before the first bill.'.trf([placeName(d.all, d.place)])),
         gap(12),
-        FilledButton(onPressed: _busy ? null : () => _openTill(d.place!), child: const Text('Open till')),
+        FilledButton(onPressed: _busy ? null : () => _openTill(d.place!), child: Text('Open till'.tr)),
       ];
 
   List<Widget> _live(_Data d, Map shift) {
@@ -382,38 +384,38 @@ class _TillScreenState extends State<TillScreen> {
     final methods = (r['by_method'] as List? ?? const []).cast<Map>();
     final moves = (shift['movements'] as List? ?? const []).cast<Map>();
     return [
-      Text('$name: open since ${whenText(shift['opened_at'])} (${mine ? 'you' : 'another cashier'}). '
-          '${r['sales_count'] ?? 0} bill(s), ${rupees(r['sales_total'])} sold.'),
-      heading('Takings by method'),
-      if (methods.isEmpty) hint('No payments yet'),
+      Text('{0}: open since {1} ({2}). '
+          '{3} bill(s), {4} sold.'.trf([name, whenText(shift['opened_at']), mine ? 'you' : 'another cashier'.tr, r['sales_count'] ?? 0, rupees(r['sales_total'])])),
+      heading('Takings by method'.tr),
+      if (methods.isEmpty) hint('No payments yet'.tr),
       for (final m in methods) kv('${_word(m['method'])} (${m['count'] ?? 0})', rupees(m['net'])),
-      heading('Cash drawer'),
-      kv('Opening float', rupees(r['opening_float'])),
-      kv('+ Cash received', rupees(r['cash_received'])),
-      kv('- Cash refunded', rupees(r['cash_refunded'])),
-      kv('+ Cash put in', rupees(r['pay_in'])),
-      kv('- Cash taken out', rupees(r['pay_out'])),
-      if (manages) kv('Should hold', rupees(r['expected_cash']), color: brandBrown),
-      if (moves.isNotEmpty) heading('Cash in and out'),
-      for (final m in moves) kv('${m['kind'] == 'pay_in' ? 'Put in' : 'Taken out'}: ${m['reason']}', rupees(m['amount'])),
+      heading('Cash drawer'.tr),
+      kv('Opening float'.tr, rupees(r['opening_float'])),
+      kv('+ Cash received'.tr, rupees(r['cash_received'])),
+      kv('- Cash refunded'.tr, rupees(r['cash_refunded'])),
+      kv('+ Cash put in'.tr, rupees(r['pay_in'])),
+      kv('- Cash taken out'.tr, rupees(r['pay_out'])),
+      if (manages) kv('Should hold'.tr, rupees(r['expected_cash']), color: brandBrown),
+      if (moves.isNotEmpty) heading('Cash in and out'.tr),
+      for (final m in moves) kv('${m['kind'] == 'pay_in' ? 'Put in'.tr : 'Taken out'.tr}: ${m['reason']}', rupees(m['amount'])),
       gap(16),
       Wrap(spacing: 10, runSpacing: 8, children: [
         if (s.can(_cashMove, at)) ...[
-          OutlinedButton(onPressed: _busy ? null : () => _cash(shift, 'pay_in'), child: const Text('Cash in')),
-          OutlinedButton(onPressed: _busy ? null : () => _cash(shift, 'pay_out'), child: const Text('Cash out')),
+          OutlinedButton(onPressed: _busy ? null : () => _cash(shift, 'pay_in'), child: Text('Cash in'.tr)),
+          OutlinedButton(onPressed: _busy ? null : () => _cash(shift, 'pay_out'), child: Text('Cash out'.tr)),
         ],
-        OutlinedButton(onPressed: () => _report(shift, name, showExpected: manages), child: const Text('X-report')),
+        OutlinedButton(onPressed: () => _report(shift, name, showExpected: manages), child: Text('X-report'.tr)),
         FilledButton(
             onPressed: _busy || !(mine || manages) ? null : () => _close(shift, name, manages),
-            child: const Text('Close till')),
+            child: Text('Close till'.tr)),
       ]),
-      if (!(mine || manages)) ...[gap(8), hint("Another cashier's till: a manager can close it")],
+      if (!(mine || manages)) ...[gap(8), hint("Another cashier's till: a manager can close it".tr)],
     ];
   }
 
   List<Widget> _past(_Data d) => [
-        heading('Past shifts'),
-        hint('Tap one for its report.'),
+        heading('Past shifts'.tr),
+        hint('Tap one for its report.'.tr),
         gap(8),
         for (final h in d.history)
           Padding(
@@ -421,8 +423,8 @@ class _TillScreenState extends State<TillScreen> {
             child: RowCard(
               title: '${placeName(d.all, h['plant_unit_id'])} · ${whenText(h['opened_at'])}',
               lines: [
-                '${_word(h['status'])} · Sales ${rupees((h['report'] as Map?)?['sales_total'])}',
-                if (h['counted_cash'] != null) 'Counted ${rupees(h['counted_cash'])} · Difference ${rupees(h['variance'])}',
+                '{0} · Sales {1}'.trf([_word(h['status']), rupees((h['report'] as Map?)?['sales_total'])]),
+                if (h['counted_cash'] != null) 'Counted {0} · Difference {1}'.trf([rupees(h['counted_cash']), rupees(h['variance'])]),
               ],
               onTap: () => _report(h, placeName(d.all, h['plant_unit_id']), showExpected: true),
             ),
@@ -431,7 +433,7 @@ class _TillScreenState extends State<TillScreen> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Till',
+        title: 'Till'.tr,
         body: ValueListenableBuilder(
           valueListenable: tillChanged,
           builder: (_, n, _) => Loader<_Data>(
@@ -445,15 +447,15 @@ class _TillScreenState extends State<TillScreen> {
                   DropdownButtonFormField<String>(
                     initialValue: d.place,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Counter'),
+                    decoration: InputDecoration(labelText: 'Counter'.tr),
                     items: [for (final p in d.tills) DropdownMenuItem(value: '${p['id']}', child: Text('${p['name']}'))],
                     onChanged: _busy ? null : (v) => setState(() => _place = v),
                   ),
                   gap(14),
                 ],
                 if (d.place == null)
-                  const Text('There is no counter you may open a till at. '
-                      'A place needs a till switched on (Places), and you need the right to open it.')
+                  Text('There is no counter you may open a till at. '
+                      'A place needs a till switched on (Places), and you need the right to open it.'.tr)
                 else if (d.shift case final shift?)
                   ..._live(d, shift)
                 else

@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import '../kit.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../lang.dart';
 
-const _typeChoices = <(String, Object?)>[
-  ('Bill from the supplier', 'tax_invoice'),
-  ('Voucher (no bill)', 'purchase_voucher'),
+List<(String, Object?)> get _typeChoices => <(String, Object?)>[
+  ('Bill from the supplier'.tr, 'tax_invoice'),
+  ('Voucher (no bill)'.tr, 'purchase_voucher'),
 ];
-const _payChoices = <(String, Object?)>[('Not paid yet', 'pending'), ('Paid', 'paid')];
+List<(String, Object?)> get _payChoices => <(String, Object?)>[('Not paid yet'.tr, 'pending'), ('Paid'.tr, 'paid')];
 
 /// Purchases: goods bought from suppliers. Confirming a purchase adds the goods to stock.
 class PurchasesScreen extends StatefulWidget {
@@ -24,28 +25,28 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
     final api = AppScope.of(context).session.api;
     Map full = {};
     if (!await guard(context, () async => full = await api.getJson('/purchases/${p['id']}') as Map) || !mounted) return;
-    await infoSheet(context, 'Purchase ${full['invoice_number'] ?? ''}'.trim(), [
+    await infoSheet(context, 'Purchase {0}'.trf([full['invoice_number'] ?? '']).trim(), [
       for (final i in (full['items'] as List? ?? const []))
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text('${numOf(i['quantity'])} × ${rupees(i['unit_price'])}'),
-          subtitle: Text('GST ${numOf(i['gst_percent'])}%'),
+          subtitle: Text('GST {0}%'.trf([numOf(i['gst_percent'])])),
           trailing: Text(rupees(i['line_total']), style: const TextStyle(fontWeight: FontWeight.w600)),
         ),
       const Divider(),
-      kv('Tax', rupees(full['tax_total'])),
-      kv('Total', rupees(full['total_amount'])),
+      kv('Tax'.tr, rupees(full['tax_total'])),
+      kv('Total'.tr, rupees(full['total_amount'])),
     ]);
   }
 
   Future<void> _confirm(Map p) async {
-    if (!await confirm(context, 'Goods received?',
-            'Confirming adds these goods to stock. This cannot be undone. Continue?') ||
+    if (!await confirm(context, 'Goods received?'.tr,
+            'Confirming adds these goods to stock. This cannot be undone. Continue?'.tr) ||
         !mounted) {
       return;
     }
     final api = AppScope.of(context).session.api;
-    if (await guard(context, () async => api.patchJson('/purchases/${p['id']}/confirm'), done: 'Added to stock')) {
+    if (await guard(context, () async => api.patchJson('/purchases/${p['id']}/confirm'), done: 'Added to stock'.tr)) {
       setState(() => _gen++);
     }
   }
@@ -57,8 +58,8 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Purchases',
-        fab: AppScope.of(context).session.can('purchases:purchase:create') ? addFab('New purchase', _new) : null,
+        title: 'Purchases'.tr,
+        fab: AppScope.of(context).session.can('purchases:purchase:create') ? addFab('New purchase'.tr, _new) : null,
         body: Loader<(List, List)>(
           key: ValueKey(_gen),
           load: (api) async =>
@@ -67,24 +68,24 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
             final (rows, suppliers) = d;
             final names = {for (final s in suppliers) '${s['id']}': '${s['name']}'};
             return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
-              hint('Record timber and materials you buy. When the goods arrive, tap the purchase and confirm: that adds them to stock.'),
+              hint('Record timber and materials you buy. When the goods arrive, tap the purchase and confirm: that adds them to stock.'.tr),
               gap(12),
-              if (rows.isEmpty) hint('No purchases yet.'),
+              if (rows.isEmpty) hint('No purchases yet.'.tr),
               for (final p in rows)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: RowCard(
-                    title: '${names['${p['supplier_id']}'] ?? 'Supplier not chosen'} · ${rupees(p['total_amount'])}',
+                    title: '${names['${p['supplier_id']}'] ?? 'Supplier not chosen'.tr} · ${rupees(p['total_amount'])}',
                     lines: [
-                      '${'${p['purchase_date'] ?? ''}'.padRight(10).substring(0, 10).trim()} · ${p['invoice_number'] ?? 'no bill number'}',
-                      p['payment_status'] == 'paid' ? 'Paid' : 'Not paid yet',
+                      '${'${p['purchase_date'] ?? ''}'.padRight(10).substring(0, 10).trim()} · ${p['invoice_number'] ?? 'no bill number'.tr}',
+                      p['payment_status'] == 'paid' ? 'Paid'.tr : 'Not paid yet'.tr,
                     ],
                     trailing: p['status'] == 'pending'
-                        ? const StatusChip('Waiting for goods', brandGold)
-                        : const StatusChip('Received', okGreen),
-                    onTap: () => actionSheet(context, 'Purchase', [
-                      ('View lines', () => _view(p)),
-                      if (p['status'] == 'pending') ('Goods received: confirm', () => _confirm(p)),
+                        ? StatusChip('Waiting for goods'.tr, brandGold)
+                        : StatusChip('Received'.tr, okGreen),
+                    onTap: () => actionSheet(context, 'Purchase'.tr, [
+                      ('View lines'.tr, () => _view(p)),
+                      if (p['status'] == 'pending') ('Goods received: confirm'.tr, () => _confirm(p)),
                     ]),
                   ),
                 ),
@@ -129,30 +130,30 @@ class _NewPurchaseState extends State<_NewPurchase> {
   }
 
   Future<void> _details() async {
-    final v = await showForm(context, 'Purchase details', [
-      F('supplier_id', 'Supplier', kind: K.choice, initial: _head['supplier_id'], choices: [
-        ('(not chosen)', null),
+    final v = await showForm(context, 'Purchase details'.tr, [
+      F('supplier_id', 'Supplier'.tr, kind: K.choice, initial: _head['supplier_id'], choices: [
+        ('(not chosen)'.tr, null),
         for (final s in _suppliers) ('${s['name']}', s['id']),
       ]),
-      F('invoice_number', "Supplier's bill number", initial: _head['invoice_number']),
-      F('purchase_date', 'Date', kind: K.date, initial: _head['purchase_date']),
-      F('purchase_type', 'Document', kind: K.choice, choices: _typeChoices, initial: _head['purchase_type']),
-      F('payment_status', 'Payment', kind: K.choice, choices: _payChoices, initial: _head['payment_status']),
-      F('notes', 'Note', initial: _head['notes']),
-    ], ok: 'Done');
+      F('invoice_number', "Supplier's bill number".tr, initial: _head['invoice_number']),
+      F('purchase_date', 'Date'.tr, kind: K.date, initial: _head['purchase_date']),
+      F('purchase_type', 'Document'.tr, kind: K.choice, choices: _typeChoices, initial: _head['purchase_type']),
+      F('payment_status', 'Payment'.tr, kind: K.choice, choices: _payChoices, initial: _head['payment_status']),
+      F('notes', 'Note'.tr, initial: _head['notes']),
+    ], ok: 'Done'.tr);
     if (v != null) setState(() => _head = v);
   }
 
   Future<void> _addLine() async {
-    final v = await showForm(context, 'Add line', [
-      F('what', 'What did you buy', kind: K.choice, required: true, choices: [
-        for (final m in _materials) ('Material: ${m['name']} (${m['unit'] ?? ''})', ('raw_material_id', m['id'])),
-        for (final i in _products) ('Product: ${i['name']}', ('item_id', i['id'])),
+    final v = await showForm(context, 'Add line'.tr, [
+      F('what', 'What did you buy'.tr, kind: K.choice, required: true, choices: [
+        for (final m in _materials) ('Material: {0} ({1})'.trf([m['name'], m['unit'] ?? '']), ('raw_material_id', m['id'])),
+        for (final i in _products) ('Product: {0}'.trf([i['name']]), ('item_id', i['id'])),
       ]),
-      const F('quantity', 'Quantity', kind: K.number, required: true),
-      const F('unit_price', 'Price each', kind: K.money, required: true),
-      const F('gst_percent', 'GST % on the bill', kind: K.number, initial: 0),
-    ], ok: 'Add');
+      F('quantity', 'Quantity'.tr, kind: K.number, required: true),
+      F('unit_price', 'Price each'.tr, kind: K.money, required: true),
+      F('gst_percent', 'GST % on the bill'.tr, kind: K.number, initial: 0),
+    ], ok: 'Add'.tr);
     if (v == null) return;
     final (key, id) = v['what'] as (String, Object?);
     setState(() => _lines.add({
@@ -169,11 +170,11 @@ class _NewPurchaseState extends State<_NewPurchase> {
   String _label(Map l) {
     final m = _materials.where((m) => m['id'] == l['raw_material_id']);
     final p = _products.where((p) => p['id'] == l['item_id']);
-    return m.isNotEmpty ? '${m.first['name']}' : (p.isNotEmpty ? '${p.first['name']}' : 'Line');
+    return m.isNotEmpty ? '${m.first['name']}' : (p.isNotEmpty ? '${p.first['name']}' : 'Line'.tr);
   }
 
   Future<void> _save() async {
-    if (_lines.isEmpty) return snack(context, 'Add at least one line.');
+    if (_lines.isEmpty) return snack(context, 'Add at least one line.'.tr);
     final date = DateTime.tryParse('${_head['purchase_date'] ?? ''}') ?? DateTime.now();
     final api = AppScope.of(context).session.api;
     setState(() => _busy = true);
@@ -184,7 +185,7 @@ class _NewPurchaseState extends State<_NewPurchase> {
               'purchase_date': DateTime(date.year, date.month, date.day, 12).toIso8601String(),
               'items': _lines,
             }),
-        done: 'Purchase saved');
+        done: 'Purchase saved'.tr);
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) Navigator.pop(context, true);
@@ -192,13 +193,13 @@ class _NewPurchaseState extends State<_NewPurchase> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'New purchase',
+        title: 'New purchase'.tr,
         body: Column(children: [
           Expanded(
             child: ListView(padding: const EdgeInsets.all(16), children: [
-              OutlinedButton(onPressed: _loaded ? _details : null, child: const Text('Supplier, bill number, payment…')),
+              OutlinedButton(onPressed: _loaded ? _details : null, child: Text('Supplier, bill number, payment…'.tr)),
               gap(),
-              FilledButton(onPressed: _addLine, child: const Text('Add a line')),
+              FilledButton(onPressed: _addLine, child: Text('Add a line'.tr)),
               gap(12),
               for (var i = 0; i < _lines.length; i++)
                 Padding(
@@ -215,8 +216,8 @@ class _NewPurchaseState extends State<_NewPurchase> {
           ),
           ActionBar(
             child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text('Total ${rupees(_total)}', style: serif(24)),
-              FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Saving…' : 'Save purchase')),
+              Text('Total {0}'.trf([rupees(_total)]), style: serif(24)),
+              FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Saving…'.tr : 'Save purchase'.tr)),
             ]),
           ),
         ]),
