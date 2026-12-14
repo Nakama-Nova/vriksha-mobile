@@ -7,7 +7,8 @@ import 'places_screen.dart' show qtyText;
 import '../lang.dart';
 
 // Money borrowed (backend /finance/loans): from relatives and friends, against gold, from a bank
-// or a financier; its interest, and paying it back. The server counts the interest. As the
+// or a financier; its interest, paying it back, and where the money was used. The server counts
+// the interest; where it was used is only noted on the loan and adds nothing to the books. As the
 // desktop's ui/loans_screen.py.
 
 List<(String, Object?)> get loanSources => <(String, Object?)>[
@@ -22,6 +23,13 @@ List<(String, Object?)> get _interestKinds => <(String, Object?)>[('No interest'
 List<(String, Object?)> get _basis => <(String, Object?)>[('Rupees per 100 a month'.tr, 'per_100_month'), ('Percent a year'.tr, 'percent_year')];
 List<(String, Object?)> get _compound => <(String, Object?)>[('Every month'.tr, 1), ('Every 3 months'.tr, 3), ('Every 6 months'.tr, 6), ('Every year'.tr, 12)];
 List<(String, Object?)> get payMethods => <(String, Object?)>[('Cash'.tr, 'cash'), ('UPI'.tr, 'upi'), ('Bank'.tr, 'bank'), ('Cheque'.tr, 'cheque')];
+List<(String, Object?)> get loanAreas => <(String, Object?)>[
+  ('Demolition'.tr, 'demolition'),
+  ('Timber'.tr, 'timber'),
+  ('Wood carving, arts and crafts'.tr, 'carving'),
+  ('Furniture and shop'.tr, 'furniture'),
+  ('Other'.tr, 'other'),
+];
 
 const _write = 'finance:ledger:write'; // whoever reads the ledger reads loans; only this records them
 
@@ -95,6 +103,47 @@ String? repayProblem(Map<String, Object?> v, Map loan, [DateTime? now]) {
   }
   return null;
 }
+
+/// (area, amount) used from these loans, in the order of [loanAreas]; unused areas left out.
+List<(String, num)> usedByArea(Iterable<Map> loans) => [
+      for (final a in loanAreas)
+        (a.$1, loans.fold<num>(0, (t, x) => t + numOf((x['used_by_area'] as Map?)?[a.$2]))),
+    ].where((e) => e.$2 != 0).toList();
+
+String? useProblem(Map<String, Object?> v, Map loan, [DateTime? now]) {
+  final amount = numOf(v['amount']);
+  if (amount <= 0) return 'Enter the amount.'.tr;
+  if (amount > numOf(loan['unused']) + 0.004) return 'Only {0} of this loan is not yet marked.'.trf([rupees(loan['unused'])]);
+  final day = '${v['used_on']}';
+  if (day.compareTo('${loan['taken_on']}') < 0 || day.compareTo(isoDate(now ?? DateTime.now())) > 0) {
+    return 'Used on: a day from {0} to today.'.trf([showDate(loan['taken_on'])]);
+  }
+  return null;
+}
+
+/// Note where part of a loan went.
+Future<bool> _addUse(BuildContext c, Map loan) => formUntilSaved(
+      c,
+      'Where the money was used'.tr,
+      {'used_on': isoDate(DateTime.now()), 'area': 'demolition'},
+      (v) => [
+        F('area', 'Used for'.tr, kind: K.choice, choices: loanAreas, initial: v['area']),
+        F('amount', 'Amount'.tr, kind: K.money, initial: v['amount'], required: true),
+        F('used_on', 'Used on'.tr, kind: K.date, initial: v['used_on']),
+        F('note', 'Note'.tr, initial: v['note'], hint: 'What was bought or done'.tr),
+      ],
+      (api, v) async {
+        await api.postJson('/finance/loans/${loan['id']}/uses', {
+          'area': v['area'],
+          'amount': numOf(v['amount']).toStringAsFixed(2),
+          'used_on': v['used_on'],
+          'note': v['note'],
+        });
+        return true;
+      },
+      about: '{0}: {1} of {2} is not yet marked.'.trf([loan['lender_name'], rupees(loan['unused']), rupees(loan['amount'])]),
+      check: (v) => useProblem(v, loan),
+    );
 
 List<F> _loanFields(Map<String, Object?> v) {
   bool withInterest(Map<String, Object?> now) => now['interest_type'] != 'none';
@@ -213,7 +262,7 @@ class _LoansScreenState extends State<LoansScreen> {
           builder: (c, loans, _) {
             num sum(String key) => loans.fold<num>(0, (a, x) => a + numOf(x[key]));
             return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 96), children: [
-              hint('As of today. Tap a loan to pay it back or see its payments.'.tr),
+              hint('As of today. Tap a loan to pay it back, see its payments or note where its money went.'.tr),
               gap(),
               if (loans.isEmpty)
                 Text('No loans recorded.'.tr, style: TextStyle(color: textMuted))
@@ -223,6 +272,11 @@ class _LoansScreenState extends State<LoansScreen> {
                   Metric('With interest'.tr, rupees(sum('total_due'))),
                   Metric('Interest a month now'.tr, rupees(sum('interest_a_month'))),
                 ]),
+              if (loans.isNotEmpty) ...[
+                heading('Money used for'.tr),
+                for (final (area, amount) in usedByArea(loans.cast<Map>())) kv(area, rupees(amount)),
+                kv('Not yet marked'.tr, rupees(sum('unused'))),
+              ],
               gap(),
               for (final x in loans.cast<Map>())
                 RowCard(
@@ -231,6 +285,7 @@ class _LoansScreenState extends State<LoansScreen> {
                     '${choiceLabel(loanSources, x['source'])} · ${rateWords(x)}',
                     'Taken {0}{1}'.trf([showDate(x['taken_on']), x['due_on'] == null ? '' : ' · pay by {0}'.trf([showDate(x['due_on'])])]),
                     'Principal {0} · interest {1}'.trf([rupees(x['owed']), interestText(x['interest_due'])]),
+                    for (final (area, amount) in usedByArea([x])) '$area ${rupees(amount)}',
                   ],
                   trailing: Text(rupees(x['total_due']), style: const TextStyle(fontWeight: FontWeight.w600)),
                   onTap: () async {
@@ -244,7 +299,8 @@ class _LoansScreenState extends State<LoansScreen> {
       );
 }
 
-/// One loan's terms and what has been paid on it; wrong entries are undone here.
+/// One loan's terms, where its money was used and what has been paid on it; wrong entries are
+/// undone here.
 class LoanPage extends StatefulWidget {
   const LoanPage(this.id, {super.key});
   final String id;
@@ -280,6 +336,14 @@ class _LoanPageState extends State<LoanPage> {
     _reload();
   }
 
+  Future<void> _undoUse(Map u) async {
+    final why = await askWhy(context, 'Undo use'.tr, 'Why undo {0} used on {1}?'.trf([rupees(u['amount']), showDate(u['used_on'])]));
+    if (why == null || !mounted) return;
+    final api = AppScope.of(context).session.api;
+    await guard(context, () => api.postJson('/finance/loans/uses/${u['id']}/void', {'reason': why}), done: 'Undone'.tr);
+    _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final mayWrite = AppScope.of(context).session.can(_write);
@@ -291,6 +355,7 @@ class _LoanPageState extends State<LoanPage> {
             orElse: () => throw ApiException(404, 'This loan is no longer there.'.tr)),
         builder: (c, loan, _) {
           final paid = (loan['repayments'] as List? ?? const []).cast<Map>();
+          final uses = (loan['uses'] as List? ?? const []).cast<Map>();
           return ListView(padding: const EdgeInsets.all(16), children: [
             Text('${loan['lender_name']}', style: serif(24)),
             gap(),
@@ -329,6 +394,27 @@ class _LoanPageState extends State<LoanPage> {
                 Expanded(child: OutlinedButton(onPressed: () => _delete(loan), child: Text('Delete'.tr))),
               ]),
             ],
+            heading('Where it was used'.tr),
+            for (final (area, amount) in usedByArea([loan])) kv(area, rupees(amount)),
+            kv('Not yet marked'.tr, rupees(loan['unused'])),
+            if (mayWrite && numOf(loan['unused']) > 0) ...[
+              gap(),
+              OutlinedButton(
+                onPressed: () async {
+                  if (await _addUse(c, loan)) _reload();
+                },
+                child: Text('Add use'.tr),
+              ),
+            ],
+            for (final u in uses)
+              RowCard(
+                title: '${choiceLabel(loanAreas, u['area'])} · ${rupees(u['amount'])}',
+                lines: [
+                  '${showDate(u['used_on'])}${u['note'] == null ? '' : ' · ${u['note']}'}',
+                  if (mayWrite) 'Tap to undo'.tr,
+                ],
+                onTap: mayWrite ? () => _undoUse(u) : null,
+              ),
             heading('Payments'.tr),
             if (paid.isEmpty) hint('Nothing paid back yet.'.tr),
             for (final p in paid)
