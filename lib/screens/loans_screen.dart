@@ -6,7 +6,8 @@ import '../theme.dart';
 import 'places_screen.dart' show qtyText;
 
 // Money borrowed (backend /finance/loans): from relatives and friends, against gold, from a bank
-// or a financier; its interest, and paying it back. The server counts the interest. As the
+// or a financier; its interest, paying it back, and where the money was used. The server counts
+// the interest; where it was used is only noted on the loan and adds nothing to the books. As the
 // desktop's ui/loans_screen.py.
 
 const loanSources = <(String, Object?)>[
@@ -21,6 +22,13 @@ const _interestKinds = <(String, Object?)>[('No interest', 'none'), ('Simple int
 const _basis = <(String, Object?)>[('Rupees per 100 a month', 'per_100_month'), ('Percent a year', 'percent_year')];
 const _compound = <(String, Object?)>[('Every month', 1), ('Every 3 months', 3), ('Every 6 months', 6), ('Every year', 12)];
 const payMethods = <(String, Object?)>[('Cash', 'cash'), ('UPI', 'upi'), ('Bank', 'bank'), ('Cheque', 'cheque')];
+const loanAreas = <(String, Object?)>[
+  ('Demolition', 'demolition'),
+  ('Timber', 'timber'),
+  ('Wood carving, arts and crafts', 'carving'),
+  ('Furniture and shop', 'furniture'),
+  ('Other', 'other'),
+];
 
 const _write = 'finance:ledger:write'; // whoever reads the ledger reads loans; only this records them
 
@@ -94,6 +102,47 @@ String? repayProblem(Map<String, Object?> v, Map loan, [DateTime? now]) {
   }
   return null;
 }
+
+/// (area, amount) used from these loans, in the order of [loanAreas]; unused areas left out.
+List<(String, num)> usedByArea(Iterable<Map> loans) => [
+      for (final a in loanAreas)
+        (a.$1, loans.fold<num>(0, (t, x) => t + numOf((x['used_by_area'] as Map?)?[a.$2]))),
+    ].where((e) => e.$2 != 0).toList();
+
+String? useProblem(Map<String, Object?> v, Map loan, [DateTime? now]) {
+  final amount = numOf(v['amount']);
+  if (amount <= 0) return 'Enter the amount.';
+  if (amount > numOf(loan['unused']) + 0.004) return 'Only ${rupees(loan['unused'])} of this loan is not yet marked.';
+  final day = '${v['used_on']}';
+  if (day.compareTo('${loan['taken_on']}') < 0 || day.compareTo(isoDate(now ?? DateTime.now())) > 0) {
+    return 'Used on: a day from ${showDate(loan['taken_on'])} to today.';
+  }
+  return null;
+}
+
+/// Note where part of a loan went.
+Future<bool> _addUse(BuildContext c, Map loan) => formUntilSaved(
+      c,
+      'Where the money was used',
+      {'used_on': isoDate(DateTime.now()), 'area': 'demolition'},
+      (v) => [
+        F('area', 'Used for', kind: K.choice, choices: loanAreas, initial: v['area']),
+        F('amount', 'Amount', kind: K.money, initial: v['amount'], required: true),
+        F('used_on', 'Used on', kind: K.date, initial: v['used_on']),
+        F('note', 'Note', initial: v['note'], hint: 'What was bought or done'),
+      ],
+      (api, v) async {
+        await api.postJson('/finance/loans/${loan['id']}/uses', {
+          'area': v['area'],
+          'amount': numOf(v['amount']).toStringAsFixed(2),
+          'used_on': v['used_on'],
+          'note': v['note'],
+        });
+        return true;
+      },
+      about: '${loan['lender_name']}: ${rupees(loan['unused'])} of ${rupees(loan['amount'])} is not yet marked.',
+      check: (v) => useProblem(v, loan),
+    );
 
 List<F> _loanFields(Map<String, Object?> v) {
   bool withInterest(Map<String, Object?> now) => now['interest_type'] != 'none';
@@ -212,7 +261,7 @@ class _LoansScreenState extends State<LoansScreen> {
           builder: (c, loans, _) {
             num sum(String key) => loans.fold<num>(0, (a, x) => a + numOf(x[key]));
             return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 96), children: [
-              hint('As of today. Tap a loan to pay it back or see its payments.'),
+              hint('As of today. Tap a loan to pay it back, see its payments or note where its money went.'),
               gap(),
               if (loans.isEmpty)
                 const Text('No loans recorded.', style: TextStyle(color: textMuted))
@@ -222,6 +271,11 @@ class _LoansScreenState extends State<LoansScreen> {
                   Metric('With interest', rupees(sum('total_due'))),
                   Metric('Interest a month now', rupees(sum('interest_a_month'))),
                 ]),
+              if (loans.isNotEmpty) ...[
+                heading('Money used for'),
+                for (final (area, amount) in usedByArea(loans.cast<Map>())) kv(area, rupees(amount)),
+                kv('Not yet marked', rupees(sum('unused'))),
+              ],
               gap(),
               for (final x in loans.cast<Map>())
                 RowCard(
@@ -230,6 +284,7 @@ class _LoansScreenState extends State<LoansScreen> {
                     '${choiceLabel(loanSources, x['source'])} · ${rateWords(x)}',
                     'Taken ${showDate(x['taken_on'])}${x['due_on'] == null ? '' : ' · pay by ${showDate(x['due_on'])}'}',
                     'Principal ${rupees(x['owed'])} · interest ${interestText(x['interest_due'])}',
+                    for (final (area, amount) in usedByArea([x])) '$area ${rupees(amount)}',
                   ],
                   trailing: Text(rupees(x['total_due']), style: const TextStyle(fontWeight: FontWeight.w600)),
                   onTap: () async {
@@ -243,7 +298,8 @@ class _LoansScreenState extends State<LoansScreen> {
       );
 }
 
-/// One loan's terms and what has been paid on it; wrong entries are undone here.
+/// One loan's terms, where its money was used and what has been paid on it; wrong entries are
+/// undone here.
 class LoanPage extends StatefulWidget {
   const LoanPage(this.id, {super.key});
   final String id;
@@ -279,6 +335,14 @@ class _LoanPageState extends State<LoanPage> {
     _reload();
   }
 
+  Future<void> _undoUse(Map u) async {
+    final why = await askWhy(context, 'Undo use', 'Why undo ${rupees(u['amount'])} used on ${showDate(u['used_on'])}?');
+    if (why == null || !mounted) return;
+    final api = AppScope.of(context).session.api;
+    await guard(context, () => api.postJson('/finance/loans/uses/${u['id']}/void', {'reason': why}), done: 'Undone');
+    _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final mayWrite = AppScope.of(context).session.can(_write);
@@ -290,6 +354,7 @@ class _LoanPageState extends State<LoanPage> {
             orElse: () => throw ApiException(404, 'This loan is no longer there.')),
         builder: (c, loan, _) {
           final paid = (loan['repayments'] as List? ?? const []).cast<Map>();
+          final uses = (loan['uses'] as List? ?? const []).cast<Map>();
           return ListView(padding: const EdgeInsets.all(16), children: [
             Text('${loan['lender_name']}', style: serif(24)),
             gap(),
@@ -328,6 +393,27 @@ class _LoanPageState extends State<LoanPage> {
                 Expanded(child: OutlinedButton(onPressed: () => _delete(loan), child: const Text('Delete'))),
               ]),
             ],
+            heading('Where it was used'),
+            for (final (area, amount) in usedByArea([loan])) kv(area, rupees(amount)),
+            kv('Not yet marked', rupees(loan['unused'])),
+            if (mayWrite && numOf(loan['unused']) > 0) ...[
+              gap(),
+              OutlinedButton(
+                onPressed: () async {
+                  if (await _addUse(c, loan)) _reload();
+                },
+                child: const Text('Add use'),
+              ),
+            ],
+            for (final u in uses)
+              RowCard(
+                title: '${choiceLabel(loanAreas, u['area'])} · ${rupees(u['amount'])}',
+                lines: [
+                  '${showDate(u['used_on'])}${u['note'] == null ? '' : ' · ${u['note']}'}',
+                  if (mayWrite) 'Tap to undo',
+                ],
+                onTap: mayWrite ? () => _undoUse(u) : null,
+              ),
             heading('Payments'),
             if (paid.isEmpty) hint('Nothing paid back yet.'),
             for (final p in paid)

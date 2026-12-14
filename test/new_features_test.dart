@@ -51,6 +51,21 @@ void main() {
     expect(repayProblem({...paid, 'paid_on': '2026-10-01'}, loan, now), startsWith('Paid on'));
   });
 
+  test('loans: where the money was used, by area, and no more than is left', () {
+    final a = {'used_by_area': {'timber': '200.00', 'demolition': '300.00'}};
+    final b = {'used_by_area': {'demolition': '50.00'}};
+    expect(usedByArea([a, b]), [('Demolition', 350), ('Timber', 200)]);
+    expect(usedByArea([<String, Object?>{}]), isEmpty);
+
+    final now = DateTime(2026, 12, 7);
+    final loan = {'unused': '500.00', 'amount': '1000.00', 'taken_on': '2026-11-01'};
+    final use = <String, Object?>{'amount': 500, 'used_on': '2026-12-01'};
+    expect(useProblem(use, loan, now), isNull);
+    expect(useProblem({...use, 'amount': 0}, loan, now), 'Enter the amount.');
+    expect(useProblem({...use, 'amount': 501}, loan, now), contains('not yet marked'));
+    expect(useProblem({...use, 'used_on': '2026-10-01'}, loan, now), startsWith('Used on'));
+  });
+
   test('accounts: the financial year, and an entry must balance to the paisa', () {
     expect(accountsRange('year', DateTime(2026, 2, 10)), ('2025-04-01', '2026-02-10'));
     expect(accountsRange('year', DateTime(2026, 12, 7)), ('2026-04-01', '2026-12-07'));
