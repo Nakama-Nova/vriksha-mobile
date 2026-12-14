@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import '../theme.dart';
+import '../lang.dart';
 
 /// Profit: sales billed minus timber bought, wages paid and expenses (owner and manager).
 class ProfitScreen extends StatefulWidget {
@@ -17,7 +18,7 @@ class _ProfitScreenState extends State<ProfitScreen> {
   Widget build(BuildContext context) {
     final (start, end) = periodRange(_period);
     return Screen(
-      title: 'Profit',
+      title: 'Profit'.tr,
       body: Loader<Map>(
         key: ValueKey(_period),
         load: (api) async => (await api.getJson('/reports/profit', {
@@ -31,29 +32,29 @@ class _ProfitScreenState extends State<ProfitScreen> {
             PeriodPicker(value: _period, onChanged: (v) => setState(() => _period = v)),
             gap(12),
             metricGrid([
-              Metric('Sales billed', rupees(r['sales']), color: okGreen),
-              Metric('Timber & materials bought', rupees(r['purchases'])),
-              Metric('Wages paid', rupees(r['wages'])),
-              Metric('Other expenses', rupees(r['expenses'])),
-              Metric('Profit', rupees(r['profit']), color: tint),
-              Metric('Margin', '${numOf(r['margin_pct']).toStringAsFixed(1)}%', color: tint),
+              Metric('Sales billed'.tr, rupees(r['sales']), color: okGreen),
+              Metric('Timber & materials bought'.tr, rupees(r['purchases'])),
+              Metric('Wages paid'.tr, rupees(r['wages'])),
+              Metric('Other expenses'.tr, rupees(r['expenses'])),
+              Metric('Profit'.tr, rupees(r['profit']), color: tint),
+              Metric('Margin'.tr, '${numOf(r['margin_pct']).toStringAsFixed(1)}%', color: tint),
             ]),
             gap(12),
-            kv('Owed to staff now', rupees(r['unpaid_wages'])),
-            kv('Advances staff owe you', rupees(r['advances_outstanding'])),
-            kv('Timber and materials in stock', rupees(r['raw_material_stock_value'])),
+            kv('Owed to staff now'.tr, rupees(r['unpaid_wages'])),
+            kv('Advances staff owe you'.tr, rupees(r['advances_outstanding'])),
+            kv('Timber and materials in stock'.tr, rupees(r['raw_material_stock_value'])),
             // the profit above counts demolition work in full
             if (numOf(r['partners_share']) != 0)
-              kv('Partners\' part of demolition ${numOf(r['partners_share']) > 0 ? 'profit' : 'loss'} so far',
+              kv('Partners\' part of demolition {0} so far'.trf([numOf(r['partners_share']) > 0 ? 'profit' : 'loss']),
                   rupees(numOf(r['partners_share']).abs())),
             if ((r['expenses_by_category'] as List).isNotEmpty) ...[
               gap(),
               Text(
-                'Expenses: ${[for (final x in r['expenses_by_category'] as List) '${x['category']} ${rupees(x['total'])}'].join('  ·  ')}',
+                'Expenses: {0}'.trf([[for (final x in r['expenses_by_category'] as List) '${x['category']} ${rupees(x['total'])}'].join('  ·  ')]),
                 style: const TextStyle(fontSize: 12, color: textMuted),
               ),
             ],
-            heading('Month by month'),
+            heading('Month by month'.tr),
             for (final m in r['months'] as List)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -66,16 +67,16 @@ class _ProfitScreenState extends State<ProfitScreen> {
                         Text(rupees(m['profit']),
                             style: TextStyle(fontWeight: FontWeight.w700, color: numOf(m['profit']) < 0 ? badRed : okGreen)),
                       ]),
-                      kv('Sales', rupees(m['sales'])),
-                      kv('Materials', rupees(m['purchases'])),
-                      kv('Wages', rupees(m['wages'])),
-                      kv('Expenses', rupees(m['expenses'])),
+                      kv('Sales'.tr, rupees(m['sales'])),
+                      kv('Materials'.tr, rupees(m['purchases'])),
+                      kv('Wages'.tr, rupees(m['wages'])),
+                      kv('Expenses'.tr, rupees(m['expenses'])),
                     ]),
                   ),
                 ),
               ),
             gap(),
-            hint('Profit here is what came in minus what went out in the same dates. Timber counts when you buy it, so a big purchase lowers that month; the stock still on the shelf is shown above and is not lost.'),
+            hint('Profit here is what came in minus what went out in the same dates. Timber counts when you buy it, so a big purchase lowers that month; the stock still on the shelf is shown above and is not lost.'.tr),
           ]);
         },
       ),

@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import '../kit.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../lang.dart';
 
-const movementWords = {
-  'adjustment': 'Manual change',
-  'raw_in': 'Received',
-  'raw_consumed': 'Used in production',
-  'finished_in': 'Made',
-  'finished_out': 'Sold',
+Map<String, String> get movementWords => {
+  'adjustment': 'Manual change'.tr,
+  'raw_in': 'Received'.tr,
+  'raw_consumed': 'Used in production'.tr,
+  'finished_in': 'Made'.tr,
+  'finished_out': 'Sold'.tr,
 };
 
 /// Stock ledger rows for a product or raw material (shared with Materials).
@@ -21,7 +22,7 @@ Future<void> showMovements(BuildContext c, String title, String param, String id
   });
   if (!ok || !c.mounted) return;
   await infoSheet(c, title, [
-    if (rows.isEmpty) hint('Nothing recorded yet.'),
+    if (rows.isEmpty) hint('Nothing recorded yet.'.tr),
     for (final r in rows)
       ListTile(
         contentPadding: EdgeInsets.zero,
@@ -53,13 +54,13 @@ class _StockScreenState extends State<StockScreen> {
   bool get _canEdit => AppScope.of(context).session.can('items:item:write');
 
   List<F> _fields([Map? i]) => [
-        F('name', 'Name', initial: i?['name'], required: true),
-        F('sku', 'Code (SKU)', initial: i?['sku'], required: true),
-        F('selling_price', 'Selling price', kind: K.money, initial: i?['selling_price']),
-        F('purchase_price', 'Buying price', kind: K.money, initial: i?['purchase_price']),
-        F('unit', 'Unit', initial: i?['unit'] ?? 'pcs'),
-        F('min_stock', 'Warn me below', kind: K.number, initial: i?['min_stock'] ?? 5),
-        if (i == null) F('current_stock', 'Starting stock', kind: K.number, initial: 0),
+        F('name', 'Name'.tr, initial: i?['name'], required: true),
+        F('sku', 'Code (SKU)'.tr, initial: i?['sku'], required: true),
+        F('selling_price', 'Selling price'.tr, kind: K.money, initial: i?['selling_price']),
+        F('purchase_price', 'Buying price'.tr, kind: K.money, initial: i?['purchase_price']),
+        F('unit', 'Unit'.tr, initial: i?['unit'] ?? 'pcs'),
+        F('min_stock', 'Warn me below'.tr, kind: K.number, initial: i?['min_stock'] ?? 5),
+        if (i == null) F('current_stock', 'Starting stock'.tr, kind: K.number, initial: 0),
       ];
 
   Map<String, Object?> _clean(Map<String, Object?> v) => {
@@ -71,17 +72,17 @@ class _StockScreenState extends State<StockScreen> {
       };
 
   Future<void> _add() async {
-    final v = await showForm(context, 'Add product', _fields());
+    final v = await showForm(context, 'Add product'.tr, _fields());
     if (v == null || !mounted) return;
-    if (await guard(context, () async => AppScope.of(context).session.api.postJson('/items/', _clean(v)), done: 'Product added')) {
+    if (await guard(context, () async => AppScope.of(context).session.api.postJson('/items/', _clean(v)), done: 'Product added'.tr)) {
       setState(() => _gen++);
     }
   }
 
   Future<void> _edit(Map i) async {
-    final v = await showForm(context, 'Edit product', _fields(i));
+    final v = await showForm(context, 'Edit product'.tr, _fields(i));
     if (v == null || !mounted) return;
-    if (await guard(context, () async => AppScope.of(context).session.api.putJson('/items/${i['id']}', _clean(v)), done: 'Saved')) {
+    if (await guard(context, () async => AppScope.of(context).session.api.putJson('/items/${i['id']}', _clean(v)), done: 'Saved'.tr)) {
       setState(() => _gen++);
     }
   }
@@ -89,43 +90,43 @@ class _StockScreenState extends State<StockScreen> {
   Future<void> _adjust(Map i) async {
     final v = await showForm(
         context,
-        'Adjust stock: ${i['name']}',
+        'Adjust stock: {0}'.trf([i['name']]),
         [
-          F('quantity', 'Change (+ adds, − removes)', kind: K.number, required: true, hint: 'e.g. 5 or -2'),
-          F('notes', 'Reason', hint: 'e.g. counted the shelf'),
+          F('quantity', 'Change (+ adds, − removes)'.tr, kind: K.number, required: true, hint: 'e.g. 5 or -2'.tr),
+          F('notes', 'Reason'.tr, hint: 'e.g. counted the shelf'.tr),
         ],
-        ok: 'Apply');
+        ok: 'Apply'.tr);
     if (v == null || !mounted) return;
     if (await guard(
         context,
         () async => AppScope.of(context).session.api.patchJson(
             '/items/${i['id']}/stock', {'quantity': (v['quantity'] as num).toInt(), 'notes': v['notes'] ?? ''}),
-        done: 'Stock updated')) {
+        done: 'Stock updated'.tr)) {
       setState(() => _gen++);
     }
   }
 
   Future<void> _delete(Map i) async {
-    if (!await confirm(context, 'Delete product', 'Delete "${i['name']}"? This cannot be undone.', ok: 'Delete') ||
+    if (!await confirm(context, 'Delete product'.tr, 'Delete "{0}"? This cannot be undone.'.trf([i['name']]), ok: 'Delete'.tr) ||
         !mounted) {
       return;
     }
-    if (await guard(context, () async => AppScope.of(context).session.api.deleteJson('/items/${i['id']}'), done: 'Deleted')) {
+    if (await guard(context, () async => AppScope.of(context).session.api.deleteJson('/items/${i['id']}'), done: 'Deleted'.tr)) {
       setState(() => _gen++);
     }
   }
 
   void _open(Map i) => actionSheet(context, '${i['name']}', [
-        ('Stock history', () => showMovements(context, 'History: ${i['name']}', 'item_id', '${i['id']}')),
-        if (_canEdit) ('Adjust stock', () => _adjust(i)),
-        if (_canEdit) ('Edit product', () => _edit(i)),
-        if (_canEdit) ('Delete', () => _delete(i)),
+        ('Stock history'.tr, () => showMovements(context, 'History: {0}'.trf([i['name']]), 'item_id', '${i['id']}')),
+        if (_canEdit) ('Adjust stock'.tr, () => _adjust(i)),
+        if (_canEdit) ('Edit product'.tr, () => _edit(i)),
+        if (_canEdit) ('Delete'.tr, () => _delete(i)),
       ]);
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Stock',
-        fab: _canEdit ? addFab('Add product', _add) : null,
+        title: 'Stock'.tr,
+        fab: _canEdit ? addFab('Add product'.tr, _add) : null,
         body: Loader<List>(
           key: ValueKey(_gen),
           load: (api) => api.allItems(),
@@ -135,9 +136,9 @@ class _StockScreenState extends State<StockScreen> {
                 .where((i) => '${i['name']}'.toLowerCase().contains(q) || '${i['sku'] ?? ''}'.toLowerCase().contains(q))
                 .toList();
             return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
-              searchBox((v) => setState(() => _q = v), 'Search by name or code'),
+              searchBox((v) => setState(() => _q = v), 'Search by name or code'.tr),
               gap(12),
-              if (shown.isEmpty) hint('No products found.'),
+              if (shown.isEmpty) hint('No products found.'.tr),
               for (final i in shown)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -150,10 +151,10 @@ class _StockScreenState extends State<StockScreen> {
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       const SizedBox(height: 4),
                       numOf(i['current_stock']) <= 0
-                          ? const StatusChip('Out', badRed)
+                          ? StatusChip('Out'.tr, badRed)
                           : numOf(i['current_stock']) <= numOf(i['min_stock'])
-                              ? const StatusChip('Low', brandGold)
-                              : const StatusChip('OK', okGreen),
+                              ? StatusChip('Low'.tr, brandGold)
+                              : StatusChip('OK'.tr, okGreen),
                     ]),
                   ),
                 ),

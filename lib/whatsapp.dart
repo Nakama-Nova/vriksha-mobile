@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'kit.dart';
 import 'screens/orders_screen.dart' show amountOf, itemsSummary;
+import 'lang.dart';
 
 /// The bill in a few lines, in the desktop's words.
 String billMessage(Map sale, List items, {String? name}) {
@@ -77,7 +78,7 @@ String estimateMessage(Map e) {
 /// Opens the chat with the message typed in; nothing is sent until the person presses send.
 Future<void> openWhatsApp(BuildContext c, String? phone, String text) async {
   if (!await launchUrl(whatsappLink(phone, text), mode: LaunchMode.externalApplication) && c.mounted) {
-    snack(c, 'Could not open WhatsApp.');
+    snack(c, 'Could not open WhatsApp.'.tr);
   }
 }
 

@@ -5,16 +5,17 @@ import '../kit.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'places_screen.dart' show qtyText;
+import '../lang.dart';
 
-const _statusWords = {'pending': 'Waiting', 'approved': 'Approved', 'rejected': 'Not approved', 'cancelled': 'Cancelled'};
+Map<String, String> get _statusWords => {'pending': 'Waiting'.tr, 'approved': 'Approved'.tr, 'rejected': 'Not approved'.tr, 'cancelled': 'Cancelled'.tr};
 
 String leaveStatusWord(Object? s) => _statusWords['$s'] ?? '${s ?? ''}';
 
 /// "Casual: 8 left of 12", or "Unpaid: no limit (2 taken)", as on the desktop.
 String balanceText(Map b) {
-  if (b['left'] == null) return '${b['name']}: no limit (${qtyText(b['used'])} taken)';
-  final of = numOf(b['yearly_days']) > 0 ? ' of ${qtyText(b['yearly_days'])}' : '';
-  return '${b['name']}: ${qtyText(b['left'])} left$of';
+  if (b['left'] == null) return '{0}: no limit ({1} taken)'.trf([b['name'], qtyText(b['used'])]);
+  final of = numOf(b['yearly_days']) > 0 ? ' of {0}'.trf([qtyText(b['yearly_days'])]) : '';
+  return '{0}: {1} left{2}'.trf([b['name'], qtyText(b['left']), of]);
 }
 
 /// Waiting requests first, then by the first day.
@@ -79,20 +80,20 @@ class _LeaveScreenState extends State<LeaveScreen> {
     if (!await guard(context, () async => types = (await api.getJson('/leave/types') as List).cast<Map>()) || !mounted) {
       return;
     }
-    if (types.isEmpty) return snack(context, 'There is no kind of leave to choose yet.');
-    final v = await showForm(context, 'Ask for leave', [
-      F('leave_type_id', 'Kind', kind: K.choice, initial: types.first['id'], required: true, choices: [
-        for (final t in types) ('${t['name']}${t['paid'] == false ? ' (unpaid)' : ''}', t['id']),
+    if (types.isEmpty) return snack(context, 'There is no kind of leave to choose yet.'.tr);
+    final v = await showForm(context, 'Ask for leave'.tr, [
+      F('leave_type_id', 'Kind'.tr, kind: K.choice, initial: types.first['id'], required: true, choices: [
+        for (final t in types) ('${t['name']}${t['paid'] == false ? ' (unpaid)'.tr : ''}', t['id']),
       ]),
-      const F('from_date', 'From', kind: K.date),
-      const F('to_date', 'To', kind: K.date),
-      const F('half_day', 'Half day (for a single day)', kind: K.flag),
-      const F('reason', 'Reason (optional)'),
-    ], ok: 'Ask for leave');
+      F('from_date', 'From'.tr, kind: K.date),
+      F('to_date', 'To'.tr, kind: K.date),
+      F('half_day', 'Half day (for a single day)'.tr, kind: K.flag),
+      F('reason', 'Reason (optional)'.tr),
+    ], ok: 'Ask for leave'.tr);
     if (v == null || !mounted) return;
     final body = leaveBody(v);
-    if (body == null) return snack(context, 'The last day is before the first day.');
-    await _change(() => api.postJson('/leave/requests', body), 'Leave asked for');
+    if (body == null) return snack(context, 'The last day is before the first day.'.tr);
+    await _change(() => api.postJson('/leave/requests', body), 'Leave asked for'.tr);
   }
 
   /// Before approving, say what that person has left of that kind (if we may see it).
@@ -110,38 +111,38 @@ class _LeaveScreenState extends State<LeaveScreen> {
       }
     }
     if (!mounted) return;
-    final ok = await confirm(context, 'Approve leave?', '${r['user_name'] ?? 'They'}: ${_what(r)}$left', ok: 'Approve');
+    final ok = await confirm(context, 'Approve leave?'.tr, '${r['user_name'] ?? 'They'.tr}: ${_what(r)}$left', ok: 'Approve'.tr);
     if (!ok || !mounted) return;
-    await _change(() => s.api.postJson('/leave/requests/${r['id']}/approve', <String, Object?>{}), 'Approved');
+    await _change(() => s.api.postJson('/leave/requests/${r['id']}/approve', <String, Object?>{}), 'Approved'.tr);
   }
 
   Future<void> _reject(Map r) async {
-    final v = await showForm(context, 'Not approve', [const F('note', 'Tell them why', required: true)], ok: 'Not approve');
+    final v = await showForm(context, 'Not approve'.tr, [F('note', 'Tell them why'.tr, required: true)], ok: 'Not approve'.tr);
     if (v == null || !mounted) return;
     final api = AppScope.of(context).session.api;
-    await _change(() => api.postJson('/leave/requests/${r['id']}/reject', {'note': v['note']}), 'Not approved');
+    await _change(() => api.postJson('/leave/requests/${r['id']}/reject', {'note': v['note']}), 'Not approved'.tr);
   }
 
   Future<void> _cancel(Map r) async {
-    if (!await confirm(context, 'Cancel your request?', _what(r), ok: 'Cancel it') || !mounted) return;
+    if (!await confirm(context, 'Cancel your request?'.tr, _what(r), ok: 'Cancel it'.tr) || !mounted) return;
     final api = AppScope.of(context).session.api;
-    await _change(() => api.postJson('/leave/requests/${r['id']}/cancel'), 'Request cancelled');
+    await _change(() => api.postJson('/leave/requests/${r['id']}/cancel'), 'Request cancelled'.tr);
   }
 
   String _what(Map r) {
-    final days = '${qtyText(r['days'])} day(s)';
-    final when = r['from_date'] == r['to_date'] ? showDate(r['from_date']) : '${showDate(r['from_date'])} to ${showDate(r['to_date'])}';
-    return '${r['leave_type_name'] ?? 'Leave'}, $when, $days';
+    final days = '{0} day(s)'.trf([qtyText(r['days'])]);
+    final when = r['from_date'] == r['to_date'] ? showDate(r['from_date']) : '{0} to {1}'.trf([showDate(r['from_date']), showDate(r['to_date'])]);
+    return '${r['leave_type_name'] ?? 'Leave'.tr}, $when, $days';
   }
 
   void _open(Map r, String me) {
     final decide = mayDecide(r, me, AppScope.of(context).session.can('leave:request:approve'));
     final cancel = mayCancel(r, me);
     if (!decide && !cancel) return;
-    actionSheet(context, '${r['user_name'] ?? 'Leave'}', [
-      if (decide) ('Approve', () => _approve(r)),
-      if (decide) ('Not approve', () => _reject(r)),
-      if (cancel) ('Cancel my request', () => _cancel(r)),
+    actionSheet(context, '${r['user_name'] ?? 'Leave'.tr}', [
+      if (decide) ('Approve'.tr, () => _approve(r)),
+      if (decide) ('Not approve'.tr, () => _reject(r)),
+      if (cancel) ('Cancel my request'.tr, () => _cancel(r)),
     ]);
   }
 
@@ -150,31 +151,31 @@ class _LeaveScreenState extends State<LeaveScreen> {
     final s = AppScope.of(context).session;
     final approver = s.can('leave:request:approve');
     return Screen(
-      title: 'Leave',
-      fab: s.can('leave:request:create') ? addFab('Ask for leave', _ask) : null,
+      title: 'Leave'.tr,
+      fab: s.can('leave:request:create') ? addFab('Ask for leave'.tr, _ask) : null,
       body: Loader<_Leave>(
         key: ValueKey(_gen),
         load: _load,
         builder: (c, d, reload) => ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
           if (!d.on)
-            hint('Leave is not switched on at the server yet. It appears here once the server is updated.')
+            hint('Leave is not switched on at the server yet. It appears here once the server is updated.'.tr)
           else ...[
             hint(approver
-                ? 'Waiting requests are at the top. Tap one to approve or not approve.'
-                : 'Ask for leave here; a manager approves it. Approved leave shows on the attendance sheet.'),
-            if (d.balances.isNotEmpty) heading('Your leave'),
+                ? 'Waiting requests are at the top. Tap one to approve or not approve.'.tr
+                : 'Ask for leave here; a manager approves it. Approved leave shows on the attendance sheet.'.tr),
+            if (d.balances.isNotEmpty) heading('Your leave'.tr),
             for (final b in d.balances.cast<Map>()) Text(balanceText(b)),
-            heading('Requests'),
-            if (d.requests.isEmpty) hint('No requests yet.'),
+            heading('Requests'.tr),
+            if (d.requests.isEmpty) hint('No requests yet.'.tr),
             for (final r in d.requests)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: RowCard(
-                  title: '${r['user_id']}' == d.me ? 'You' : '${r['user_name'] ?? ''}',
+                  title: '${r['user_id']}' == d.me ? 'You'.tr : '${r['user_name'] ?? ''}',
                   lines: [
                     _what(r),
                     '${r['reason'] ?? ''}',
-                    if (r['decision_note'] != null) 'Note: ${r['decision_note']}',
+                    if (r['decision_note'] != null) 'Note: {0}'.trf([r['decision_note']]),
                   ],
                   trailing: StatusChip(
                       leaveStatusWord(r['status']),

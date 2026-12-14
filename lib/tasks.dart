@@ -1,3 +1,4 @@
+import 'lang.dart';
 // The staff task board: what the server sends (docs/TASKS.md in the backend) and the
 // plain words the phone shows for it.
 
@@ -6,28 +7,28 @@
 const taskColumns = ['todo', 'in_progress', 'blocked', 'review', 'done'];
 
 String columnLabel(String status) => switch (status) {
-      'todo' => 'To do',
-      'in_progress' => 'In progress',
-      'blocked' => 'Blocked',
-      'review' => 'In review',
-      'done' => 'Done',
-      'cancelled' => 'Cancelled',
+      'todo' => 'To do'.tr,
+      'in_progress' => 'In progress'.tr,
+      'blocked' => 'Blocked'.tr,
+      'review' => 'In review'.tr,
+      'done' => 'Done'.tr,
+      'cancelled' => 'Cancelled'.tr,
       _ => status,
     };
 
 String priorityLabel(String p) => switch (p) {
-      'low' => 'Low',
-      'high' => 'High',
-      'urgent' => 'Urgent',
-      _ => 'Normal',
+      'low' => 'Low'.tr,
+      'high' => 'High'.tr,
+      'urgent' => 'Urgent'.tr,
+      _ => 'Normal'.tr,
     };
 
 /// The one tap that usually comes next, or null when there is none.
 ({String status, String label})? nextMove(String status) => switch (status) {
-      'todo' => (status: 'in_progress', label: 'Start'),
-      'in_progress' => (status: 'review', label: 'Send for review'),
-      'blocked' => (status: 'in_progress', label: 'Unblock'),
-      'review' => (status: 'done', label: 'Done'),
+      'todo' => (status: 'in_progress', label: 'Start'.tr),
+      'in_progress' => (status: 'review', label: 'Send for review'.tr),
+      'blocked' => (status: 'in_progress', label: 'Unblock'.tr),
+      'review' => (status: 'done', label: 'Done'.tr),
       _ => null,
     };
 
@@ -35,7 +36,7 @@ String priorityLabel(String p) => switch (p) {
 String dayText(String? iso) {
   final d = iso == null ? null : DateTime.tryParse(iso);
   if (d == null) return '';
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final months = ['Jan'.tr, 'Feb'.tr, 'Mar'.tr, 'Apr'.tr, 'May'.tr, 'Jun'.tr, 'Jul'.tr, 'Aug'.tr, 'Sep'.tr, 'Oct'.tr, 'Nov'.tr, 'Dec'.tr];
   return '${d.day} ${months[d.month - 1]}';
 }
 
@@ -124,12 +125,12 @@ class TaskEvent {
 
   /// What happened, in plain words ("Asha moved it to In review").
   String get text {
-    final who = actorName ?? 'Someone';
+    final who = actorName ?? 'Someone'.tr;
     return switch (kind) {
-      'created' => '$who made this task',
-      'assigned' => '$who gave it to someone${note == null ? '' : ': $note'}',
-      'status' => '$who moved it to ${columnLabel(toStatus ?? '')}${note == null ? '' : ': $note'}',
-      'edited' => '$who changed it${note == null ? '' : ': $note'}',
+      'created' => '{0} made this task'.trf([who]),
+      'assigned' => '{0} gave it to someone{1}'.trf([who, note == null ? '' : ': $note']),
+      'status' => '{0} moved it to {1}{2}'.trf([who, columnLabel(toStatus ?? ''), note == null ? '' : ': $note']),
+      'edited' => '{0} changed it{1}'.trf([who, note == null ? '' : ': $note']),
       _ => note ?? '',
     };
   }

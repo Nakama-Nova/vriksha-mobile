@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
+import '../lang.dart';
 
-const notPlaced = 'Not placed yet';
-const _placeKinds = <(String, Object?)>[('Plant unit', 'plant'), ('Shop', 'shop')];
+String get notPlaced => 'Not placed yet'.tr;
+List<(String, Object?)> get _placeKinds => <(String, Object?)>[('Plant unit'.tr, 'plant'), ('Shop'.tr, 'shop')];
 
 /// The states the shop works in or will; any other can be typed.
 const shopStates = ['Andhra Pradesh', 'Tamil Nadu', 'Karnataka'];
@@ -27,7 +28,7 @@ String placeName(List places, Object? id) {
   for (final p in places) {
     if ('${p['id']}' == '$id') return '${p['name']}';
   }
-  return 'Unknown place';
+  return 'Unknown place'.tr;
 }
 
 /// Places: where the stock is. Pick a place (or "Not placed yet") to see what it holds, search,
@@ -57,40 +58,40 @@ class _PlacesScreenState extends State<PlacesScreen> {
   }
 
   Future<void> _move(Map? preset) async {
-    if (!_levels.any((r) => numOf(r['quantity']) > 0)) return snack(context, 'There is no stock to move yet.');
+    if (!_levels.any((r) => numOf(r['quantity']) > 0)) return snack(context, 'There is no stock to move yet.'.tr);
     final body = await pushScoped<Map<String, Object?>>(context, MoveStockPage(places: _places, levels: _levels, preset: preset));
     if (body == null || !mounted) return;
     final api = AppScope.of(context).session.api;
-    if (await guard(context, () async => api.postJson('/stock/transfers', body), done: 'Stock moved')) {
+    if (await guard(context, () async => api.postJson('/stock/transfers', body), done: 'Stock moved'.tr)) {
       setState(() => _gen++);
     }
   }
 
   Future<void> _savePlace([Map? p]) async {
     final state = '${p?['state'] ?? ''}';
-    final v = await showForm(context, p == null ? 'Add place' : 'Edit place', [
-      F('name', 'Name', required: true, initial: p?['name'], hint: 'e.g. Carving unit'),
-      F('code', 'Code', required: true, initial: p?['code'], hint: 'Short code, e.g. U1'),
-      F('kind', 'Kind', kind: K.choice, choices: _placeKinds, initial: p?['kind'] ?? 'plant'),
-      F('state', 'State (decides professional tax)', kind: K.choice, initial: state, choices: [
-        ('Not set', ''),
-        for (final s in {...shopStates, if (state.isNotEmpty) state}) (s, s),
+    final v = await showForm(context, p == null ? 'Add place'.tr : 'Edit place'.tr, [
+      F('name', 'Name'.tr, required: true, initial: p?['name'], hint: 'e.g. Carving unit'.tr),
+      F('code', 'Code'.tr, required: true, initial: p?['code'], hint: 'Short code, e.g. U1'.tr),
+      F('kind', 'Kind'.tr, kind: K.choice, choices: _placeKinds, initial: p?['kind'] ?? 'plant'),
+      F('state', 'State (decides professional tax)'.tr, kind: K.choice, initial: state, choices: [
+        ('Not set'.tr, ''),
+        for (final s in {...shopStates, if (state.isNotEmpty) state}) (s.tr, s),
       ]),
-      const F('other_state', 'Another state, if not listed'),
-      F('has_till', 'Has a till (takes payment at the counter)', kind: K.flag, initial: p?['has_till'] == true),
-      F('require_till', 'Refuse bills here until a till shift is open (needs a till)', kind: K.flag, initial: p?['require_till'] == true),
-      F('latitude', 'Latitude', kind: K.number, initial: p?['latitude']),
-      F('longitude', 'Longitude', kind: K.number, initial: p?['longitude']),
-      F('radius_m', 'Attendance radius (m)', kind: K.number, initial: p?['radius_m'] ?? 100),
-      F('is_active', 'In use', kind: K.flag, initial: p?['is_active'] ?? true),
+      F('other_state', 'Another state, if not listed'.tr),
+      F('has_till', 'Has a till (takes payment at the counter)'.tr, kind: K.flag, initial: p?['has_till'] == true),
+      F('require_till', 'Refuse bills here until a till shift is open (needs a till)'.tr, kind: K.flag, initial: p?['require_till'] == true),
+      F('latitude', 'Latitude'.tr, kind: K.number, initial: p?['latitude']),
+      F('longitude', 'Longitude'.tr, kind: K.number, initial: p?['longitude']),
+      F('radius_m', 'Attendance radius (m)'.tr, kind: K.number, initial: p?['radius_m'] ?? 100),
+      F('is_active', 'In use'.tr, kind: K.flag, initial: p?['is_active'] ?? true),
     ]);
     if (v == null || !mounted) return;
-    if ('${v['code']}'.length > 10) return snack(context, 'The code can be at most 10 characters.');
-    if (placeState(v).length > 40) return snack(context, 'The state can be at most 40 characters.');
+    if ('${v['code']}'.length > 10) return snack(context, 'The code can be at most 10 characters.'.tr);
+    if (placeState(v).length > 40) return snack(context, 'The state can be at most 40 characters.'.tr);
     final radius = numOf(v['radius_m']);
-    if (radius < 1 || radius > 5000) return snack(context, 'The attendance radius must be between 1 and 5000 m.');
+    if (radius < 1 || radius > 5000) return snack(context, 'The attendance radius must be between 1 and 5000 m.'.tr);
     final lat = numOf(v['latitude']), lng = numOf(v['longitude']);
-    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return snack(context, 'Check the latitude and longitude.');
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return snack(context, 'Check the latitude and longitude.'.tr);
     final body = {
       'name': v['name'],
       'code': v['code'],
@@ -107,7 +108,7 @@ class _PlacesScreenState extends State<PlacesScreen> {
     if (await guard(
         context,
         () async => p == null ? api.postJson('/plant-units/', body) : api.putJson('/plant-units/${p['id']}', body),
-        done: 'Saved')) {
+        done: 'Saved'.tr)) {
       setState(() => _gen++);
     }
   }
@@ -118,8 +119,8 @@ class _PlacesScreenState extends State<PlacesScreen> {
     final canMove = session.can('inventory:stock_location:transfer');
     final owner = session.can('plants:plant_unit:write');
     return Screen(
-      title: 'Places',
-      fab: owner ? addFab('Add place', _savePlace) : null,
+      title: 'Places'.tr,
+      fab: owner ? addFab('Add place'.tr, _savePlace) : null,
       body: Loader<(List, List, List)>(
         key: ValueKey(_gen),
         load: _load,
@@ -129,7 +130,7 @@ class _PlacesScreenState extends State<PlacesScreen> {
           _levels = levels;
           return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
             hint('Each place keeps its own count; the total on a product or material does not change when you move it.'
-                '${canMove ? ' Tap a row to move it.' : ''}'),
+                '{0}'.trf([canMove ? ' Tap a row to move it.'.tr : ''])),
             gap(10),
             if (canMove)
               Align(
@@ -137,15 +138,15 @@ class _PlacesScreenState extends State<PlacesScreen> {
                 child: FilledButton.icon(
                   onPressed: () => _move(null),
                   icon: const Icon(Icons.swap_horiz),
-                  label: const Text('Move stock'),
+                  label: Text('Move stock'.tr),
                 ),
               ),
             gap(10),
             SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('What is where')),
-                ButtonSegment(value: 1, label: Text('Recent moves')),
-                ButtonSegment(value: 2, label: Text('Places')),
+              segments: [
+                ButtonSegment(value: 0, label: Text('What is where'.tr)),
+                ButtonSegment(value: 1, label: Text('Recent moves'.tr)),
+                ButtonSegment(value: 2, label: Text('Places'.tr)),
               ],
               selected: {_view},
               showSelectedIcon: false,
@@ -163,7 +164,7 @@ class _PlacesScreenState extends State<PlacesScreen> {
 
   List<Widget> _stock(List places, List levels, bool canMove) {
     final chips = <(String, String, int)>[
-      ('all', 'Everywhere', levels.length),
+      ('all', 'Everywhere'.tr, levels.length),
       for (final p in places) ('${p['id']}', '${p['name']}', levels.where((r) => '${r['location_id']}' == '${p['id']}').length),
       ('none', notPlaced, levels.where((r) => r['location_id'] == null).length),
     ];
@@ -182,27 +183,27 @@ class _PlacesScreenState extends State<PlacesScreen> {
           ChoiceChip(label: Text('$label ($n)'), selected: _where == id, onSelected: (_) => setState(() => _where = id)),
       ]),
       gap(10),
-      searchBox((v) => setState(() => _search = v.trim()), 'Search by name'),
+      searchBox((v) => setState(() => _search = v.trim()), 'Search by name'.tr),
       gap(10),
       DropdownButtonFormField<String?>(
         initialValue: _kind,
         isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Show'),
-        items: const [
-          DropdownMenuItem(value: null, child: Text('Products and materials')),
-          DropdownMenuItem(value: 'item', child: Text('Products')),
-          DropdownMenuItem(value: 'material', child: Text('Materials')),
+        decoration: InputDecoration(labelText: 'Show'.tr),
+        items: [
+          DropdownMenuItem(value: null, child: Text('Products and materials'.tr)),
+          DropdownMenuItem(value: 'item', child: Text('Products'.tr)),
+          DropdownMenuItem(value: 'material', child: Text('Materials'.tr)),
         ],
         onChanged: (v) => setState(() => _kind = v),
       ),
       gap(12),
-      if (rows.isEmpty) hint('Nothing here.'),
+      if (rows.isEmpty) hint('Nothing here.'.tr),
       for (final r in rows)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: RowCard(
             title: '${r['name']}',
-            lines: ['${thingKey(r).$1 == 'item' ? 'Product' : 'Material'} · ${r['location_name'] ?? notPlaced}'],
+            lines: ['${thingKey(r).$1 == 'item' ? 'Product'.tr : 'Material'.tr} · ${r['location_name'] ?? notPlaced}'],
             trailing: Text(qtyText(r['quantity']), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             onTap: canMove ? () => _move(r) : null,
           ),
@@ -212,14 +213,14 @@ class _PlacesScreenState extends State<PlacesScreen> {
 
   List<Widget> _moves(List places, List levels, List moves) {
     final names = {for (final r in levels) thingKey(r): '${r['name']}'};
-    if (moves.isEmpty) return [hint('No moves yet.')];
+    if (moves.isEmpty) return [hint('No moves yet.'.tr)];
     return [
       for (final m in moves)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: RowCard(
             title: names[m['item_id'] != null ? ('item', '${m['item_id']}') : ('material', '${m['raw_material_id']}')] ??
-                (m['item_id'] != null ? 'Product' : 'Material'),
+                (m['item_id'] != null ? 'Product'.tr : 'Material'.tr),
             lines: [
               showTime(m['created_at']),
               '${placeName(places, m['from_location_id'])} → ${placeName(places, m['to_location_id'])}',
@@ -232,15 +233,15 @@ class _PlacesScreenState extends State<PlacesScreen> {
   }
 
   List<Widget> _placesList(List places, bool owner) => [
-        if (places.isEmpty) hint('No places yet.'),
+        if (places.isEmpty) hint('No places yet.'.tr),
         for (final p in places)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: RowCard(
               title: '${p['code']} · ${p['name']}',
               lines: [
-                '${p['kind'] == 'shop' ? 'Shop' : 'Plant unit'}${p['has_till'] == true ? ' · has a till' : ''} · radius ${qtyText(p['radius_m'])} m',
-                p['is_active'] == false ? 'Switched off' : 'In use',
+                '{0}{1} · radius {2} m'.trf([p['kind'] == 'shop' ? 'Shop'.tr : 'Plant unit'.tr, p['has_till'] == true ? ' · has a till'.tr : '', qtyText(p['radius_m'])]),
+                p['is_active'] == false ? 'Switched off'.tr : 'In use'.tr,
               ],
               onTap: owner ? () => _savePlace(p) : null,
             ),
@@ -332,13 +333,13 @@ class _MoveStockPageState extends State<MoveStockPage> {
     final avail = row == null ? 0 : numOf(row['quantity']).toDouble();
     String? problem;
     if (row == null) {
-      problem = 'Nothing to move.';
+      problem = 'Nothing to move.'.tr;
     } else if (qty <= 0) {
-      problem = 'Enter how many to move.';
+      problem = 'Enter how many to move.'.tr;
     } else if (qty > avail) {
-      problem = 'Only ${qtyText(avail)} here.';
+      problem = 'Only {0} here.'.trf([qtyText(avail)]);
     } else if (!_isMaterial && qty != qty.roundToDouble()) {
-      problem = 'Products move in whole numbers.';
+      problem = 'Products move in whole numbers.'.tr;
     }
     if (problem != null) return setState(() => _problem = problem);
     final (kind, id) = thingKey(row!);
@@ -359,12 +360,12 @@ class _MoveStockPageState extends State<MoveStockPage> {
     final qty = double.tryParse(_qty.text.trim()) ?? 0;
     final row = _row;
     return Screen(
-      title: 'Move stock',
+      title: 'Move stock'.tr,
       body: ListView(padding: const EdgeInsets.all(16), children: [
         DropdownButtonFormField<String>(
           initialValue: _from,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Move from'),
+          decoration: InputDecoration(labelText: 'Move from'.tr),
           items: [for (final id in _origins) DropdownMenuItem(value: id, child: Text(placeName(widget.places, id)))],
           onChanged: (v) => setState(() {
             _from = v ?? _from;
@@ -378,10 +379,10 @@ class _MoveStockPageState extends State<MoveStockPage> {
           key: ValueKey(_from), // a new list of things for each place
           initialValue: _thing < here.length ? _thing : 0,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'What'),
+          decoration: InputDecoration(labelText: 'What'.tr),
           items: [
             for (final (i, r) in here.indexed)
-              DropdownMenuItem(value: i, child: Text('${r['name']}  ·  ${qtyText(r['quantity'])} here', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(value: i, child: Text('{0}  ·  {1} here'.trf([r['name'], qtyText(r['quantity'])]), overflow: TextOverflow.ellipsis)),
           ],
           onChanged: (v) => setState(() {
             _thing = v ?? 0;
@@ -393,7 +394,7 @@ class _MoveStockPageState extends State<MoveStockPage> {
           key: ValueKey('to$_from'),
           initialValue: dests.contains(_to) ? _to : dests.first,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Move to'),
+          decoration: InputDecoration(labelText: 'Move to'.tr),
           items: [for (final id in dests) DropdownMenuItem(value: id, child: Text(placeName(widget.places, id)))],
           onChanged: (v) => setState(() => _to = v ?? _to),
         ),
@@ -401,21 +402,21 @@ class _MoveStockPageState extends State<MoveStockPage> {
         TextField(
           controller: _qty,
           keyboardType: TextInputType.numberWithOptions(decimal: _isMaterial),
-          decoration: InputDecoration(labelText: 'How many', helperText: row == null ? null : 'Up to ${qtyText(row['quantity'])}'),
+          decoration: InputDecoration(labelText: 'How many'.tr, helperText: row == null ? null : 'Up to {0}'.trf([qtyText(row['quantity'])])),
           onChanged: (_) => setState(() => _problem = null),
         ),
         gap(10),
-        TextField(controller: _note, decoration: const InputDecoration(labelText: 'Note', hintText: 'Optional, e.g. for the weekend sale')),
+        TextField(controller: _note, decoration: InputDecoration(labelText: 'Note'.tr, hintText: 'Optional, e.g. for the weekend sale'.tr)),
         gap(12),
         if (row != null && qty > 0)
           Text(
-            'After the move:  ${placeName(widget.places, _from)} ${qtyText(_after(_from, 0))} → ${qtyText(_after(_from, -qty))}'
-            '   ·   ${placeName(widget.places, _to)} ${qtyText(_after(_to, 0))} → ${qtyText(_after(_to, qty))}',
+            'After the move:  {0} {1} → {2}'
+            '   ·   {3} {4} → {5}'.trf([placeName(widget.places, _from), qtyText(_after(_from, 0)), qtyText(_after(_from, -qty)), placeName(widget.places, _to), qtyText(_after(_to, 0)), qtyText(_after(_to, qty))]),
             style: const TextStyle(color: textMuted),
           ),
         if (_problem != null) ...[gap(10), Text(_problem!, style: const TextStyle(color: badRed))],
         gap(16),
-        FilledButton(onPressed: _submit, child: const Text('Move')),
+        FilledButton(onPressed: _submit, child: Text('Move'.tr)),
       ]),
     );
   }

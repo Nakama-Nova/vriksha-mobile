@@ -4,6 +4,7 @@ import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
 import '../whatsapp.dart';
+import '../lang.dart';
 
 // Estimates (backend /estimates): work out a price for an enquiry from its costs, hand the
 // customer a quotation, and turn a yes into an order or a demolition job. The server does the
@@ -11,29 +12,29 @@ import '../whatsapp.dart';
 
 const _write = 'sales:estimate:write';
 
-const estimateKinds = <(String, Object?)>[
-  ('Furniture', 'furniture'),
-  ('Carving', 'carving'),
-  ('Timber', 'timber'),
-  ('Demolition', 'demolition'),
+List<(String, Object?)> get estimateKinds => <(String, Object?)>[
+  ('Furniture'.tr, 'furniture'),
+  ('Carving'.tr, 'carving'),
+  ('Timber'.tr, 'timber'),
+  ('Demolition'.tr, 'demolition'),
 ];
-const _sections = <(String, Object?)>[
-  ('Wood', 'wood'),
-  ('Labour', 'labour'),
-  ('Carving', 'carving'),
-  ('Hardware', 'hardware'),
-  ('Finish', 'finish'),
-  ('Transport', 'transport'),
-  ('Machine', 'machine'),
-  ('Permit', 'permit'),
-  ('Other', 'other'),
+List<(String, Object?)> get _sections => <(String, Object?)>[
+  ('Wood'.tr, 'wood'),
+  ('Labour'.tr, 'labour'),
+  ('Carving'.tr, 'carving'),
+  ('Hardware'.tr, 'hardware'),
+  ('Finish'.tr, 'finish'),
+  ('Transport'.tr, 'transport'),
+  ('Machine'.tr, 'machine'),
+  ('Permit'.tr, 'permit'),
+  ('Other'.tr, 'other'),
 ];
 
 /// The kinds of cost a line can be; demolition also lists what the recovered material will fetch.
 List<(String, Object?)> sectionsFor(Object? kind) =>
-    [..._sections, if (kind == 'demolition') ('Recovered material', 'recovered')];
+    [..._sections, if (kind == 'demolition') ('Recovered material'.tr, 'recovered')];
 
-String estimateTotal(Map e) => e['direction'] == 'we_pay' ? 'We pay ${rupees(e['total'])}' : rupees(e['total']);
+String estimateTotal(Map e) => e['direction'] == 'we_pay' ? 'We pay {0}'.trf([rupees(e['total'])]) : rupees(e['total']);
 
 String timberName(Map p) =>
     [p['species'], p['form'], p['grade']].where((x) => x != null && '$x'.isNotEmpty).join(', ');
@@ -52,9 +53,9 @@ Map<String, Object?> priceLine(Map p, Object? quantity) => {
 
 /// What is wrong with the estimate, or null.
 String? estimateProblem(Map e) {
-  if ('${e['title'] ?? ''}'.trim().length < 3) return 'Say what is being priced.';
-  if ('${e['party_name'] ?? ''}'.trim().isEmpty) return 'Say who the estimate is for.';
-  if ((e['lines'] as List? ?? const []).isEmpty) return 'Add at least one line.';
+  if ('${e['title'] ?? ''}'.trim().length < 3) return 'Say what is being priced.'.tr;
+  if ('${e['party_name'] ?? ''}'.trim().isEmpty) return 'Say who the estimate is for.'.tr;
+  if ((e['lines'] as List? ?? const []).isEmpty) return 'Add at least one line.'.tr;
   return null;
 }
 
@@ -101,14 +102,14 @@ class _EstimatesScreenState extends State<EstimatesScreen> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Estimates',
-        subtitle: 'Price an enquiry',
-        fab: AppScope.of(context).session.can(_write) ? addFab('New estimate', () => _open(null)) : null,
+        title: 'Estimates'.tr,
+        subtitle: 'Price an enquiry'.tr,
+        fab: AppScope.of(context).session.can(_write) ? addFab('New estimate'.tr, () => _open(null)) : null,
         body: Loader<List>(
           key: ValueKey(_round),
           load: (api) async => await api.getJson('/estimates', {'limit': '100'}) as List,
           builder: (c, rows, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 96), children: [
-            if (rows.isEmpty) const Text('No estimates yet.', style: TextStyle(color: textMuted)),
+            if (rows.isEmpty) Text('No estimates yet.'.tr, style: TextStyle(color: textMuted)),
             for (final e in rows.cast<Map>())
               RowCard(
                 title: '${e['title']}',
@@ -145,31 +146,31 @@ class _EstimatePageState extends State<EstimatePage> {
       });
 
   Future<void> _details() async {
-    final v = await showForm(context, 'Details', [
-      F('kind', 'Kind', kind: K.choice, choices: estimateKinds, initial: _e['kind']),
-      F('title', 'For', initial: _e['title'], required: true, hint: 'e.g. Teak dining table'),
-      F('party_name', 'Customer', initial: _e['party_name'], required: true),
-      F('party_phone', 'Phone', initial: _e['party_phone']),
-      F('party_address', 'Address', initial: _e['party_address']),
-      F('profit_percent', 'Profit %', kind: K.number, initial: _e['profit_percent']),
-      F('gst_percent', 'GST %', kind: K.number, initial: _e['gst_percent']),
-      F('quoted_amount', 'My own price, before GST', kind: K.money, initial: _e['quoted_amount'], hint: 'Empty: work it out'),
-      F('valid_days', 'Quotation valid for (days)', kind: K.number, initial: _e['valid_days'], hint: 'Empty: the usual'),
-      F('notes', 'Note on the quotation', initial: _e['notes']),
-    ], ok: 'OK');
+    final v = await showForm(context, 'Details'.tr, [
+      F('kind', 'Kind'.tr, kind: K.choice, choices: estimateKinds, initial: _e['kind']),
+      F('title', 'For'.tr, initial: _e['title'], required: true, hint: 'e.g. Teak dining table'.tr),
+      F('party_name', 'Customer'.tr, initial: _e['party_name'], required: true),
+      F('party_phone', 'Phone'.tr, initial: _e['party_phone']),
+      F('party_address', 'Address'.tr, initial: _e['party_address']),
+      F('profit_percent', 'Profit %'.tr, kind: K.number, initial: _e['profit_percent']),
+      F('gst_percent', 'GST %'.tr, kind: K.number, initial: _e['gst_percent']),
+      F('quoted_amount', 'My own price, before GST'.tr, kind: K.money, initial: _e['quoted_amount'], hint: 'Empty: work it out'.tr),
+      F('valid_days', 'Quotation valid for (days)'.tr, kind: K.number, initial: _e['valid_days'], hint: 'Empty: the usual'.tr),
+      F('notes', 'Note on the quotation'.tr, initial: _e['notes']),
+    ], ok: 'OK'.tr);
     if (v != null) _change(v);
   }
 
   /// Add a line, or edit the one at [index]. A quantity of 0 removes it.
   Future<void> _line([int? index]) async {
     final old = index == null ? const {} : _lines[index];
-    final v = await showForm(context, index == null ? 'Add a cost' : 'Edit the line', [
-      F('section', 'Kind of cost', kind: K.choice, choices: sectionsFor(_e['kind']), initial: old['section'] ?? 'wood'),
-      F('description', 'Description', initial: old['description'], required: true),
-      F('quantity', index == null ? 'Quantity' : 'Quantity (0 removes the line)', kind: K.number, initial: old['quantity'] ?? 1),
-      F('unit', 'Unit', initial: old['unit'] ?? 'pc'),
-      F('rate', 'Rate', kind: K.money, initial: old['rate']),
-    ], ok: 'OK');
+    final v = await showForm(context, index == null ? 'Add a cost'.tr : 'Edit the line'.tr, [
+      F('section', 'Kind of cost'.tr, kind: K.choice, choices: sectionsFor(_e['kind']), initial: old['section'] ?? 'wood'),
+      F('description', 'Description'.tr, initial: old['description'], required: true),
+      F('quantity', index == null ? 'Quantity'.tr : 'Quantity (0 removes the line)'.tr, kind: K.number, initial: old['quantity'] ?? 1),
+      F('unit', 'Unit'.tr, initial: old['unit'] ?? 'pc'),
+      F('rate', 'Rate'.tr, kind: K.money, initial: old['rate']),
+    ], ok: 'OK'.tr);
     if (v == null) return;
     final lines = [..._lines];
     final line = {...old, ...v};
@@ -192,14 +193,14 @@ class _EstimatePageState extends State<EstimatePage> {
       return;
     }
     if (!mounted) return;
-    if (prices.isEmpty) return snack(context, 'No rates in the timber price list yet.');
-    final v = await showForm(context, 'Timber from the price list', [
-      F('price', 'Timber', kind: K.choice, required: true, choices: [
+    if (prices.isEmpty) return snack(context, 'No rates in the timber price list yet.'.tr);
+    final v = await showForm(context, 'Timber from the price list'.tr, [
+      F('price', 'Timber'.tr, kind: K.choice, required: true, choices: [
         for (var i = 0; i < prices.length; i++)
-          ('${timberName(prices[i] as Map)} · ${rupees(prices[i]['rate'])} per ${prices[i]['unit']}', i),
+          ('{0} · {1} per {2}'.trf([timberName(prices[i] as Map), rupees(prices[i]['rate']), prices[i]['unit']]), i),
       ]),
-      const F('quantity', 'Quantity', kind: K.number, initial: 1),
-    ], ok: 'Add');
+      F('quantity', 'Quantity'.tr, kind: K.number, initial: 1),
+    ], ok: 'Add'.tr);
     if (v == null || numOf(v['quantity']) <= 0) return;
     _change({'lines': [..._lines, priceLine(prices[v['price'] as int] as Map, v['quantity'])]});
   }
@@ -215,7 +216,7 @@ class _EstimatePageState extends State<EstimatePage> {
           _unsaved = false;
         });
       }
-    }, done: done);
+    }, done: done.tr);
     if (mounted) setState(() => _busy = false);
   }
 
@@ -227,7 +228,7 @@ class _EstimatePageState extends State<EstimatePage> {
   }
 
   Future<void> _quotation() async {
-    await _run((api) => api.postJson('/estimates/${_e['id']}/quotation', {}), done: 'Quotation ready');
+    await _run((api) => api.postJson('/estimates/${_e['id']}/quotation', {}), done: 'Quotation ready'.tr);
     if (mounted && _e['letter_id'] != null) await openPdf(context, '/letters/${_e['letter_id']}/pdf', '${_e['number']}');
   }
 
@@ -243,28 +244,28 @@ class _EstimatePageState extends State<EstimatePage> {
         return;
       }
       if (!mounted) return;
-      final v = await showForm(context, 'Customer said yes', [
-        F('place_id', 'Managed from', kind: K.choice, choices: [for (final p in places) ('${p['name']}', p['id'])], required: true),
-        const F('client_kind', 'Client', kind: K.choice, choices: [('Private', 'private'), ('Government', 'government')], initial: 'private'),
-      ], ok: 'Accept', about: 'This adds the building under Demolition as won.');
+      final v = await showForm(context, 'Customer said yes'.tr, [
+        F('place_id', 'Managed from'.tr, kind: K.choice, choices: [for (final p in places) ('${p['name']}', p['id'])], required: true),
+        F('client_kind', 'Client'.tr, kind: K.choice, choices: [('Private'.tr, 'private'), ('Government'.tr, 'government')], initial: 'private'),
+      ], ok: 'Accept'.tr, about: 'This adds the building under Demolition as won.'.tr);
       if (v == null) return;
       body.addAll(v);
     } else if (kind == 'furniture' || kind == 'carving') {
-      final v = await showForm(context, 'Customer said yes', [
-        F('expected_delivery', 'Deliver by', kind: K.date, initial: isoDate(DateTime.now().add(const Duration(days: 30)))),
-      ], ok: 'Accept', about: 'This makes a new order under Orders.');
+      final v = await showForm(context, 'Customer said yes'.tr, [
+        F('expected_delivery', 'Deliver by'.tr, kind: K.date, initial: isoDate(DateTime.now().add(const Duration(days: 30)))),
+      ], ok: 'Accept'.tr, about: 'This makes a new order under Orders.'.tr);
       if (v == null) return;
       body.addAll(v);
-    } else if (!await confirm(context, 'Customer said yes', 'Mark it accepted? Bill timber under New Bill.', ok: 'Accept')) {
+    } else if (!await confirm(context, 'Customer said yes'.tr, 'Mark it accepted? Bill timber under New Bill.'.tr, ok: 'Accept'.tr)) {
       return;
     }
     if (!mounted) return;
-    await _run((api) => api.postJson('/estimates/${_e['id']}/accept', body), done: 'Accepted');
+    await _run((api) => api.postJson('/estimates/${_e['id']}/accept', body), done: 'Accepted'.tr);
   }
 
   Future<void> _reject() async {
-    if (!await confirm(context, 'Reject', 'Close ${_e['number']} as rejected?') || !mounted) return;
-    await _run((api) => api.postJson('/estimates/${_e['id']}/reject', {}), done: 'Closed');
+    if (!await confirm(context, 'Reject'.tr, 'Close {0} as rejected?'.trf([_e['number']])) || !mounted) return;
+    await _run((api) => api.postJson('/estimates/${_e['id']}/reject', {}), done: 'Closed'.tr);
   }
 
   @override
@@ -272,13 +273,13 @@ class _EstimatePageState extends State<EstimatePage> {
     final mayEdit = AppScope.of(context).session.can(_write) && _e['status'] == 'open';
     final saved = _e['id'] != null && !_unsaved;
     return Screen(
-      title: '${_e['number'] ?? 'New estimate'}',
+      title: '${_e['number'] ?? 'New estimate'.tr}',
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('${_e['title'] ?? 'What is being priced?'}', style: serif(24)),
+        Text('${_e['title'] ?? 'What is being priced?'.tr}', style: serif(24)),
         if (_e['party_name'] != null) hint('${_e['party_name']} ${_e['party_phone'] ?? ''}'),
-        if (mayEdit) ...[gap(), OutlinedButton(onPressed: _details, child: const Text('Customer, profit and GST'))],
-        heading('Costs'),
-        if (_lines.isEmpty) hint('Nothing added yet.'),
+        if (mayEdit) ...[gap(), OutlinedButton(onPressed: _details, child: Text('Customer, profit and GST'.tr))],
+        heading('Costs'.tr),
+        if (_lines.isEmpty) hint('Nothing added yet.'.tr),
         for (var i = 0; i < _lines.length; i++)
           RowCard(
             title: '${_lines[i]['description']}',
@@ -287,33 +288,33 @@ class _EstimatePageState extends State<EstimatePage> {
             onTap: mayEdit ? () => _line(i) : null,
           ),
         if (mayEdit) ...[
-          OutlinedButton(onPressed: () => _line(), child: const Text('Add a cost')),
+          OutlinedButton(onPressed: () => _line(), child: Text('Add a cost'.tr)),
           gap(),
-          OutlinedButton(onPressed: _fromPriceList, child: const Text('Add timber from the price list')),
+          OutlinedButton(onPressed: _fromPriceList, child: Text('Add timber from the price list'.tr)),
         ],
         if (saved) ...[
           gap(14),
-          kv('Our cost', rupees(_e['cost'])),
-          kv('Price before GST', rupees(_e['price'])),
-          kv('GST', rupees(_e['gst_amount'])),
-          kv(_e['direction'] == 'we_pay' ? 'We pay' : 'Customer pays', rupees(_e['total'])),
-          kv('Our profit', rupees(_e['expected_profit'])),
+          kv('Our cost'.tr, rupees(_e['cost'])),
+          kv('Price before GST'.tr, rupees(_e['price'])),
+          kv('GST'.tr, rupees(_e['gst_amount'])),
+          kv(_e['direction'] == 'we_pay' ? 'We pay'.tr : 'Customer pays'.tr, rupees(_e['total'])),
+          kv('Our profit'.tr, rupees(_e['expected_profit'])),
         ],
         if (mayEdit) ...[
           gap(14),
           if (_unsaved)
-            FilledButton(onPressed: _busy ? null : _save, child: const Text('Save and work out the price'))
+            FilledButton(onPressed: _busy ? null : _save, child: Text('Save and work out the price'.tr))
           else ...[
-            FilledButton(onPressed: _busy ? null : _quotation, child: const Text('Quotation')),
+            FilledButton(onPressed: _busy ? null : _quotation, child: Text('Quotation'.tr)),
             gap(),
             OutlinedButton(
                 onPressed: () => openWhatsApp(context, _e['party_phone'] as String?, estimateMessage(_e)),
-                child: const Text('Send on WhatsApp')),
+                child: Text('Send on WhatsApp'.tr)),
             gap(),
             Row(children: [
-              Expanded(child: OutlinedButton(onPressed: _busy ? null : _accept, child: const Text('Accept'))),
+              Expanded(child: OutlinedButton(onPressed: _busy ? null : _accept, child: Text('Accept'.tr))),
               const SizedBox(width: 12),
-              Expanded(child: OutlinedButton(onPressed: _busy ? null : _reject, child: const Text('Reject'))),
+              Expanded(child: OutlinedButton(onPressed: _busy ? null : _reject, child: Text('Reject'.tr))),
             ]),
           ],
         ],

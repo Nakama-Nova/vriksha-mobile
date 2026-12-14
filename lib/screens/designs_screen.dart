@@ -5,17 +5,18 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
+import '../lang.dart';
 
-const designStatuses = <(String, Object?)>[('Draft', 'draft'), ('Ready', 'ready'), ('Retired', 'retired')];
-const _typeWords = {'furniture': 'Furniture', 'sculpture': 'Sculpture'};
-const _projectKinds = {'temple': 'Temple restoration', 'finishing': 'Bought piece: finishing and painting'};
-const fileKindWords = {
-  'glb': '3D model (.glb)',
-  'stl': '3D print/CNC mesh (.stl)',
-  'obj': '3D model (.obj)',
-  'ply': '3D scan (.ply)',
-  'nc': 'CNC G-code (.nc)',
-  'render': 'Preview picture',
+List<(String, Object?)> get designStatuses => <(String, Object?)>[('Draft'.tr, 'draft'), ('Ready'.tr, 'ready'), ('Retired'.tr, 'retired')];
+Map<String, String> get _typeWords => {'furniture': 'Furniture'.tr, 'sculpture': 'Sculpture'.tr};
+Map<String, String> get _projectKinds => {'temple': 'Temple restoration'.tr, 'finishing': 'Bought piece: finishing and painting'.tr};
+Map<String, String> get fileKindWords => {
+  'glb': '3D model (.glb)'.tr,
+  'stl': '3D print/CNC mesh (.stl)'.tr,
+  'obj': '3D model (.obj)'.tr,
+  'ply': '3D scan (.ply)'.tr,
+  'nc': 'CNC G-code (.nc)'.tr,
+  'render': 'Preview picture'.tr,
 };
 
 String designStatusWord(Object? s) => designStatuses.where((x) => x.$2 == s).map((x) => x.$1).firstOrNull ?? '$s';
@@ -52,25 +53,25 @@ class _DesignsScreenState extends State<DesignsScreen> {
   Future<void> _new() async {
     final made = await saveDesign(context);
     if (made != null && mounted) {
-      snack(context, '${made['name']} was saved as ${made['sku']}.');
+      snack(context, '{0} was saved as {1}.'.trf([made['name'], made['sku']]));
       setState(() => _gen++);
     }
   }
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Designs',
-        fab: addFab('New design', _new),
+        title: 'Designs'.tr,
+        fab: addFab('New design'.tr, _new),
         body: Loader<List>(
           key: ValueKey('$_gen$_status$_search'),
           load: (api) async =>
               await api.getJson('/designs', {'status': ?_status, if (_search.isNotEmpty) 'search': _search}) as List,
           builder: (c, rows, reload) => ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
             hint('A design is a pattern to carve, with its own code. Take it from a restoration (it then shows that piece\'s 3D files) '
-                'or make it fresh, then build sculpture products from it.'),
+                'or make it fresh, then build sculpture products from it.'.tr),
             gap(10),
             TextField(
-              decoration: const InputDecoration(labelText: 'Search code or name', prefixIcon: Icon(Icons.search)),
+              decoration: InputDecoration(labelText: 'Search code or name'.tr, prefixIcon: Icon(Icons.search)),
               onChanged: (v) {
                 _debounce?.cancel();
                 _debounce = Timer(const Duration(milliseconds: 400), () {
@@ -82,22 +83,22 @@ class _DesignsScreenState extends State<DesignsScreen> {
             DropdownButtonFormField<String?>(
               initialValue: _status,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Show'),
+              decoration: InputDecoration(labelText: 'Show'.tr),
               items: [
-                const DropdownMenuItem(value: null, child: Text('All designs')),
+                DropdownMenuItem(value: null, child: Text('All designs'.tr)),
                 for (final (label, value) in designStatuses) DropdownMenuItem(value: value as String, child: Text(label)),
               ],
               onChanged: (v) => setState(() => _status = v),
             ),
             gap(12),
-            if (rows.isEmpty) hint('No designs here.'),
+            if (rows.isEmpty) hint('No designs here.'.tr),
             for (final d in rows.cast<Map>())
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: RowCard(
                   title: '${d['sku']} · ${d['name']}',
                   lines: [
-                    [if (d['restoration_title'] != null) 'From ${d['restoration_title']}', '${d['product_count']} products']
+                    [if (d['restoration_title'] != null) 'From {0}'.trf([d['restoration_title']]), '{0} products'.trf([d['product_count']])]
                         .join(' · '),
                   ],
                   trailing: Text(designStatusWord(d['status']), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: textMuted)),
@@ -122,11 +123,11 @@ Future<Map?> saveDesign(BuildContext context, [Map? design]) async {
     // taking a design from a restoration is optional
   }
   if (!context.mounted) return null;
-  final v = await showForm(context, design == null ? 'New design' : 'Edit design', [
-    F('name', 'Name', required: true, initial: design?['name'], hint: 'e.g. Hoysala Madhanika'),
-    F('description', 'Notes', kind: K.multiline, initial: design?['description'], hint: 'What it is, size, wood, notes for the carver'),
-    F('restoration_id', 'Taken from', kind: K.choice, initial: design?['restoration_id'], choices: [
-      ('Not taken from a restoration', null),
+  final v = await showForm(context, design == null ? 'New design'.tr : 'Edit design'.tr, [
+    F('name', 'Name'.tr, required: true, initial: design?['name'], hint: 'e.g. Hoysala Madhanika'.tr),
+    F('description', 'Notes'.tr, kind: K.multiline, initial: design?['description'], hint: 'What it is, size, wood, notes for the carver'.tr),
+    F('restoration_id', 'Taken from'.tr, kind: K.choice, initial: design?['restoration_id'], choices: [
+      ('Not taken from a restoration'.tr, null),
       for (final r in projects) ('${r['title']}  (${_projectKinds['${r['kind'] ?? 'temple'}'] ?? ''})', '${r['id']}'),
     ]),
   ]);
@@ -159,7 +160,7 @@ class _DesignPageState extends State<DesignPage> {
   Future<void> _setStatus(Map d, Object? status) async {
     if (status == d['status']) return;
     final api = _api;
-    if (await guard(context, () async => api.patchJson('/designs/${d['id']}', {'status': status}), done: 'Status changed')) _reload();
+    if (await guard(context, () async => api.patchJson('/designs/${d['id']}', {'status': status}), done: 'Status changed'.tr)) _reload();
   }
 
   Future<void> _link(Map d) async {
@@ -179,30 +180,30 @@ class _DesignPageState extends State<DesignPage> {
       });
     if (!mounted) return;
     if (items.isEmpty) {
-      return snack(context, 'Every product is already linked, or Stock is empty. Use Create a product to make a new one.');
+      return snack(context, 'Every product is already linked, or Stock is empty. Use Create a product to make a new one.'.tr);
     }
     final id = await pushScoped<String>(context, _PickProductPage(items: items));
     if (id == null || !mounted) return;
-    if (await guard(context, () async => api.postJson('/designs/${d['id']}/products', {'item_id': id}), done: 'Linked')) _reload();
+    if (await guard(context, () async => api.postJson('/designs/${d['id']}/products', {'item_id': id}), done: 'Linked'.tr)) _reload();
   }
 
   Future<void> _unlink(Map d, Map p) async {
-    final ok = await confirm(context, 'Unlink', 'Take ${p['name']} out of ${d['sku']}? The product stays in Stock.', ok: 'Unlink');
+    final ok = await confirm(context, 'Unlink'.tr, 'Take {0} out of {1}? The product stays in Stock.'.trf([p['name'], d['sku']]), ok: 'Unlink'.tr);
     if (!ok || !mounted) return;
     final api = _api;
-    if (await guard(context, () async => api.deleteJson('/designs/${d['id']}/products/${p['id']}'), done: 'Unlinked')) _reload();
+    if (await guard(context, () async => api.deleteJson('/designs/${d['id']}/products/${p['id']}'), done: 'Unlinked'.tr)) _reload();
   }
 
   Future<void> _make(Map d) async {
     final v = await showForm(
         context,
-        'New product from ${d['sku']}',
+        'New product from {0}'.trf([d['sku']]),
         [
-          F('name', 'Name', required: true, initial: d['name']),
-          F('selling_price', 'Selling price', kind: K.money),
-          F('wood_type', 'Wood', hint: 'e.g. Teak (optional)'),
+          F('name', 'Name'.tr, required: true, initial: d['name']),
+          F('selling_price', 'Selling price'.tr, kind: K.money),
+          F('wood_type', 'Wood'.tr, hint: 'e.g. Teak (optional)'.tr),
         ],
-        ok: 'Create product');
+        ok: 'Create product'.tr);
     if (v == null || !mounted) return;
     final api = _api;
     Map? made;
@@ -214,14 +215,14 @@ class _DesignPageState extends State<DesignPage> {
               'wood_type': v['wood_type'],
             }) as Map);
     if (ok && mounted) {
-      snack(context, '${made!['name']} is in Stock as ${made!['sku']} and linked to ${d['sku']}.');
+      snack(context, '{0} is in Stock as {1} and linked to {2}.'.trf([made!['name'], made!['sku'], d['sku']]));
       _reload();
     }
   }
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Design',
+        title: 'Design'.tr,
         body: Loader<Map>(
           key: ValueKey(_gen),
           load: (api) async => await api.getJson('/designs/${widget.designId}') as Map,
@@ -232,37 +233,37 @@ class _DesignPageState extends State<DesignPage> {
             return ListView(padding: const EdgeInsets.all(16), children: [
               Text('${d['sku']} · ${d['name']}', style: serif(24)),
               gap(6),
-              Text('${(d['description'] ?? '').toString().isEmpty ? 'No notes yet.' : d['description']}'
-                  '${source != null ? '\nTaken from: ${source['title']}' : ''}'),
+              Text('${(d['description'] ?? '').toString().isEmpty ? 'No notes yet.'.tr : d['description']}'
+                  '${source != null ? '\nTaken from: {0}'.trf([source['title']]) : ''}'),
               gap(12),
-              DropdownButtonFormField<Object?>(
+              DropdownButtonFormField<Object?>(isExpanded: true, 
                 initialValue: d['status'],
-                decoration: const InputDecoration(labelText: 'Status'),
+                decoration: InputDecoration(labelText: 'Status'.tr),
                 items: [for (final (label, value) in designStatuses) DropdownMenuItem(value: value, child: Text(label))],
                 onChanged: (v) => _setStatus(d, v),
               ),
               gap(10),
               Wrap(spacing: 8, runSpacing: 8, children: [
-                OutlinedButton(onPressed: () => _edit(d), child: const Text('Edit')),
-                OutlinedButton(onPressed: () => _link(d), child: const Text('Link a product…')),
-                FilledButton(onPressed: () => _make(d), child: const Text('Create a product')),
+                OutlinedButton(onPressed: () => _edit(d), child: Text('Edit'.tr)),
+                OutlinedButton(onPressed: () => _link(d), child: Text('Link a product…'.tr)),
+                FilledButton(onPressed: () => _make(d), child: Text('Create a product'.tr)),
               ]),
               gap(16),
-              heading('Products built from this design'),
-              if (products.isEmpty) hint('None yet.'),
+              heading('Products built from this design'.tr),
+              if (products.isEmpty) hint('None yet.'.tr),
               for (final p in products.cast<Map>())
                 RowCard(
                   title: '${p['sku']} · ${p['name']}',
-                  lines: ['${_typeWords['${p['item_type']}'] ?? p['item_type']} · ${rupees(p['selling_price'])} · in stock ${p['current_stock']}'],
-                  trailing: TextButton(onPressed: () => _unlink(d, p), child: const Text('Unlink')),
+                  lines: ['${_typeWords['${p['item_type']}'] ?? p['item_type']} · ${rupees(p['selling_price'])} · ${'in stock {0}'.trf([p['current_stock']])}'],
+                  trailing: TextButton(onPressed: () => _unlink(d, p), child: Text('Unlink'.tr)),
                 ),
               if (source != null) ...[
                 gap(16),
-                heading('3D files from the restoration'),
-                if (files.isEmpty) hint('No files yet.'),
+                heading('3D files from the restoration'.tr),
+                if (files.isEmpty) hint('No files yet.'.tr),
                 for (final f in files.cast<Map>())
                   RowCard(title: fileKindWords['${f['kind']}'] ?? '${f['kind']}', lines: [fileSize(f['size_bytes'])]),
-                if (files.isNotEmpty) hint('Save these files from the desktop app.'),
+                if (files.isNotEmpty) hint('Save these files from the desktop app.'.tr),
               ],
             ]);
           },
@@ -289,11 +290,11 @@ class _PickProductPageState extends State<_PickProductPage> {
         if (q.isEmpty || '${i['name']}'.toLowerCase().contains(q) || '${i['sku'] ?? ''}'.toLowerCase().contains(q)) i
     ];
     return Screen(
-      title: 'Link a product',
+      title: 'Link a product'.tr,
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        searchBox((v) => setState(() => _q = v.trim()), 'Type a code or a name'),
+        searchBox((v) => setState(() => _q = v.trim()), 'Type a code or a name'.tr),
         gap(12),
-        if (rows.isEmpty) hint('No product matches.'),
+        if (rows.isEmpty) hint('No product matches.'.tr),
         for (final i in rows.take(100))
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -303,7 +304,7 @@ class _PickProductPageState extends State<_PickProductPage> {
               onTap: () => Navigator.of(context).pop('${i['id']}'),
             ),
           ),
-        if (rows.length > 100) hint('Showing the first 100. Type to narrow the list.'),
+        if (rows.length > 100) hint('Showing the first 100. Type to narrow the list.'.tr),
       ]),
     );
   }

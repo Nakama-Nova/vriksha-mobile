@@ -8,6 +8,7 @@ import 'package:http_parser/http_parser.dart' show MediaType;
 import 'notices.dart';
 import 'signed_in_client.dart';
 import 'tasks.dart';
+import 'lang.dart';
 
 /// A server answer that was not a success. [message] is safe to show to the user.
 class ApiException implements Exception {
@@ -113,12 +114,12 @@ class ScanJob {
 
   /// Plain words for the shop floor (same words as the desktop app).
   String get statusLabel => switch (status) {
-        'created' => 'Uploading',
-        'uploaded' => 'Waiting for the workshop PC',
-        'processing' => 'Building 3D model',
-        'done' => 'Done',
-        'failed' => 'Failed',
-        'cancelled' => 'Cancelled',
+        'created' => 'Uploading'.tr,
+        'uploaded' => 'Waiting for the workshop PC'.tr,
+        'processing' => 'Building 3D model'.tr,
+        'done' => 'Done'.tr,
+        'failed' => 'Failed'.tr,
+        'cancelled' => 'Cancelled'.tr,
         _ => status,
       };
 }
@@ -194,25 +195,25 @@ class ApiClient {
       if (d is String) return d;
       if (d is Map && d['message'] is String) return d['message'] as String;
       if (d is List && d.isNotEmpty && d.first is Map) {
-        return (d.first as Map)['msg']?.toString() ?? 'Request was not valid';
+        return (d.first as Map)['msg']?.toString() ?? 'Request was not valid'.tr;
       }
     } catch (_) {}
-    if (r.statusCode == 401) return 'Please sign in again';
-    if (r.statusCode == 403) return 'You are not allowed to do this';
-    return 'Server error (${r.statusCode})';
+    if (r.statusCode == 401) return 'Please sign in again'.tr;
+    if (r.statusCode == 403) return 'You are not allowed to do this'.tr;
+    return 'Server error ({0})'.trf([r.statusCode]);
   }
 
   Future<http.Response> _send(Future<http.Response> Function() call, [Duration limit = _timeout]) async {
     try {
       return await call().timeout(limit);
     } on TimeoutException {
-      throw ApiException(0, 'The server did not answer. Check the connection.');
+      throw ApiException(0, 'The server did not answer. Check the connection.'.tr);
     } on http.ClientException {
-      throw ApiException(0, 'Cannot reach the server. Check the connection.');
+      throw ApiException(0, 'Cannot reach the server. Check the connection.'.tr);
     } on Exception catch (e) {
       // e.g. a failed secure (TLS) handshake, which is not a ClientException
       throw ApiException(0,
-          'Could not connect (${e.runtimeType}). Check the date, time and connection of the phone.');
+          'Could not connect ({0}). Check the date, time and connection of the phone.'.trf([e.runtimeType]));
     }
   }
 
@@ -419,12 +420,12 @@ class ApiClient {
       bump();
       await res.stream.drain<void>();
       if (res.statusCode < 200 || res.statusCode >= 300) {
-        throw ApiException(res.statusCode, 'Upload failed (${res.statusCode})');
+        throw ApiException(res.statusCode, 'Upload failed ({0})'.trf([res.statusCode]));
       }
     } on http.RequestAbortedException {
-      throw ApiException(0, 'The upload stalled. Check the connection.');
+      throw ApiException(0, 'The upload stalled. Check the connection.'.tr);
     } on http.ClientException {
-      throw ApiException(0, 'Upload interrupted. Check the connection.');
+      throw ApiException(0, 'Upload interrupted. Check the connection.'.tr);
     } finally {
       idle?.cancel();
     }

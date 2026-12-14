@@ -7,28 +7,29 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'documents_page.dart';
 import 'extra_roles_page.dart';
+import '../lang.dart';
 
-const _roles = <(String, Object?)>[
-  ('Owner', 'owner'),
-  ('Manager', 'manager'),
-  ('Sales', 'sales'),
-  ('Achari (carpenter)', 'achari'),
-  ('Artisan', 'artisan'),
-  ('Worker', 'worker'),
+List<(String, Object?)> get _roles => <(String, Object?)>[
+  ('Owner'.tr, 'owner'),
+  ('Manager'.tr, 'manager'),
+  ('Sales'.tr, 'sales'),
+  ('Achari (carpenter)'.tr, 'achari'),
+  ('Artisan'.tr, 'artisan'),
+  ('Worker'.tr, 'worker'),
 ];
 final roleWords = {for (final r in _roles) r.$2 as String: r.$1};
 const _minPassword = 8;
 
 /// Change your own password (reachable from More, for every role).
 Future<void> changeMyPassword(BuildContext context) async {
-  final v = await showForm(context, 'My password', [
-    const F('current', 'Current password', kind: K.password, required: true),
-    const F('new', 'New password (8 or more characters)', kind: K.password, required: true),
-    const F('repeat', 'Repeat new password', kind: K.password, required: true),
+  final v = await showForm(context, 'My password'.tr, [
+    F('current', 'Current password'.tr, kind: K.password, required: true),
+    F('new', 'New password (8 or more characters)'.tr, kind: K.password, required: true),
+    F('repeat', 'Repeat new password'.tr, kind: K.password, required: true),
   ]);
   if (v == null || !context.mounted) return;
-  if ('${v['new']}'.length < _minPassword) return snack(context, 'Use at least $_minPassword characters.');
-  if (v['new'] != v['repeat']) return snack(context, 'The two new passwords are not the same.');
+  if ('${v['new']}'.length < _minPassword) return snack(context, 'Use at least {0} characters.'.trf([_minPassword]));
+  if (v['new'] != v['repeat']) return snack(context, 'The two new passwords are not the same.'.tr);
   final api = AppScope.of(context).session.api;
   await guard(context, () async {
     final r = await api.postJson('/auth/me/password', {'current_password': v['current'], 'new_password': v['new']});
@@ -36,7 +37,7 @@ Future<void> changeMyPassword(BuildContext context) async {
     if (r is Map && r['access_token'] is String) {
       await SessionStore.keep(r['access_token'] as String, r['refresh_token'] as String?);
     }
-  }, done: 'Password changed');
+  }, done: 'Password changed'.tr);
 }
 
 /// Staff accounts (owner only): add, edit, switch on/off, reset a password.
@@ -52,7 +53,7 @@ class _StaffScreenState extends State<StaffScreen> {
   Future<void> _twoStepOff(Map u) async {
     final api = AppScope.of(context).session.api;
     if (await guard(context, () async => api.postJson('/auth/users/${u['id']}/two-step/off', {}),
-        done: 'Turned off. They sign in with just their password.')) {
+        done: 'Turned off. They sign in with just their password.'.tr)) {
       setState(() => _gen++);
     }
   }
@@ -61,46 +62,46 @@ class _StaffScreenState extends State<StaffScreen> {
 
   Future<void> _save([Map? u]) async {
     final adding = u == null;
-    final v = await showForm(context, adding ? 'Add staff' : 'Edit ${u['username']}', [
-      if (adding) const F('username', 'Username', required: true),
-      F('full_name', 'Name', initial: u?['full_name']),
-      F('email', 'Email', initial: u?['email'], required: true),
-      F('phone', 'Phone', initial: u?['phone']),
+    final v = await showForm(context, adding ? 'Add staff'.tr : 'Edit {0}'.trf([u['username']]), [
+      if (adding) F('username', 'Username'.tr, required: true),
+      F('full_name', 'Name'.tr, initial: u?['full_name']),
+      F('email', 'Email'.tr, initial: u?['email'], required: true),
+      F('phone', 'Phone'.tr, initial: u?['phone']),
       if (u == null || u['id'] != _me)
-        F('role', 'Role', kind: K.choice, initial: u?['role'] ?? 'worker', choices: [
+        F('role', 'Role'.tr, kind: K.choice, initial: u?['role'] ?? 'worker', choices: [
           ..._choices,
           if (u != null && !_choices.any((c) => c.$2 == u['role'])) ('${u['role']}', u['role']),
         ]),
-      F('base_daily_wage', 'Daily wage', kind: K.money, initial: u?['base_daily_wage']),
-      F('overtime_rate_per_hour', 'Overtime rate per hour', kind: K.money, initial: u?['overtime_rate_per_hour']),
-      if (adding) const F('password', 'Password (8 or more characters)', kind: K.password, required: true),
+      F('base_daily_wage', 'Daily wage'.tr, kind: K.money, initial: u?['base_daily_wage']),
+      F('overtime_rate_per_hour', 'Overtime rate per hour'.tr, kind: K.money, initial: u?['overtime_rate_per_hour']),
+      if (adding) F('password', 'Password (8 or more characters)'.tr, kind: K.password, required: true),
     ]);
     if (v == null || !mounted) return;
-    if (!'${v['email']}'.contains('@')) return snack(context, 'Enter a valid email.');
-    if (adding && '${v['password']}'.length < _minPassword) return snack(context, 'Use at least $_minPassword characters.');
+    if (!'${v['email']}'.contains('@')) return snack(context, 'Enter a valid email.'.tr);
+    if (adding && '${v['password']}'.length < _minPassword) return snack(context, 'Use at least {0} characters.'.trf([_minPassword]));
     final body = {...v, 'base_daily_wage': v['base_daily_wage'] ?? 0};
     final api = AppScope.of(context).session.api;
     if (await guard(context, () async => adding ? api.postJson('/auth/register', body) : api.patchJson('/auth/users/${u['id']}', body),
-        done: 'Saved')) {
+        done: 'Saved'.tr)) {
       setState(() => _gen++);
     }
   }
 
   Future<void> _reset(Map u) async {
-    final v = await showForm(context, 'New password for ${u['username']}',
-        [const F('password', 'New password (8 or more characters)', kind: K.password, required: true)],
-        ok: 'Reset');
+    final v = await showForm(context, 'New password for {0}'.trf([u['username']]),
+        [F('password', 'New password (8 or more characters)'.tr, kind: K.password, required: true)],
+        ok: 'Reset'.tr);
     if (v == null || !mounted) return;
-    if ('${v['password']}'.length < _minPassword) return snack(context, 'Use at least $_minPassword characters.');
+    if ('${v['password']}'.length < _minPassword) return snack(context, 'Use at least {0} characters.'.trf([_minPassword]));
     final api = AppScope.of(context).session.api;
     await guard(context, () async => api.postJson('/auth/users/${u['id']}/reset-password', {'new_password': v['password']}),
-        done: 'Password reset');
+        done: 'Password reset'.tr);
   }
 
   Future<void> _toggle(Map u) async {
     final off = u['is_active'] == true;
-    if (!await confirm(context, off ? 'Switch off' : 'Switch on',
-            off ? '${u['username']} will no longer be able to sign in.' : '${u['username']} can sign in again.') ||
+    if (!await confirm(context, off ? 'Switch off'.tr : 'Switch on'.tr,
+            off ? '{0} will no longer be able to sign in.'.trf([u['username']]) : '{0} can sign in again.'.trf([u['username']])) ||
         !mounted) {
       return;
     }
@@ -123,8 +124,8 @@ class _StaffScreenState extends State<StaffScreen> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Staff',
-        fab: addFab('Add staff', _save),
+        title: 'Staff'.tr,
+        fab: addFab('Add staff'.tr, _save),
         body: Loader<List>(
           key: ValueKey(_gen),
           load: (api) async {
@@ -141,27 +142,27 @@ class _StaffScreenState extends State<StaffScreen> {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: RowCard(
-                  title: '${u['full_name'] ?? u['username']}${u['id'] == _me ? '  (you)' : ''}',
+                  title: '${u['full_name'] ?? u['username']}${u['id'] == _me ? '  (you)'.tr : ''}',
                   lines: [
                     '${u['username']} · ${{for (final r in _choices) r.$2: r.$1}[u['role']] ?? u['role']}',
                     '${u['phone'] ?? ''}',
-                    'Daily wage ${rupees(u['base_daily_wage'], dp: 0)}',
+                    'Daily wage {0}'.trf([rupees(u['base_daily_wage'], dp: 0)]),
                   ],
-                  trailing: u['is_active'] == true ? const StatusChip('Active', okGreen) : const StatusChip('Switched off', textMuted),
+                  trailing: u['is_active'] == true ? StatusChip('Active'.tr, okGreen) : StatusChip('Switched off'.tr, textMuted),
                   onTap: () => actionSheet(context, '${u['username']}', [
-                    ('Edit', () => _save(u)),
-                    ('Reset password', () => _reset(u)),
+                    ('Edit'.tr, () => _save(u)),
+                    ('Reset password'.tr, () => _reset(u)),
                     if (u['two_step'] == true &&
                         u['id'] != _me &&
                         AppScope.of(context).session.can('people:user:reset_password'))
-                      ('Turn off two-step (lost phone)', () => _twoStepOff(u)),
+                      ('Turn off two-step (lost phone)'.tr, () => _twoStepOff(u)),
                     if (u['id'] != _me && AppScope.of(context).session.can('iam:user_role:assign'))
-                      ('Extra roles', () => pushScoped<void>(context, ExtraRolesPage(user: u, roles: _choices))),
+                      ('Extra roles'.tr, () => pushScoped<void>(context, ExtraRolesPage(user: u, roles: _choices))),
                     if (AppScope.of(context).session.can('people:user:read_documents'))
-                      ('Documents', () => pushScoped<void>(context, DocumentsPage(user: u))),
+                      ('Documents'.tr, () => pushScoped<void>(context, DocumentsPage(user: u))),
                     if (u['id'] == _me || AppScope.of(context).session.can('people:user:id_card'))
-                      ('ID card', () => openPdf(context, '/people/users/${u['id']}/id-card.pdf', 'id-card-${u['username']}')),
-                    if (u['id'] != _me) (u['is_active'] == true ? 'Switch off' : 'Switch on', () => _toggle(u)),
+                      ('ID card'.tr, () => openPdf(context, '/people/users/${u['id']}/id-card.pdf', 'id-card-${u['username']}')),
+                    if (u['id'] != _me) (u['is_active'] == true ? 'Switch off'.tr : 'Switch on'.tr, () => _toggle(u)),
                   ]),
                 ),
               ),

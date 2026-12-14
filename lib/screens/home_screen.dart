@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
+import '../lang.dart';
 
 /// (month name, rupees) for the last six months, oldest first. [what] is `sales`,
 /// `spending` (materials, wages and expenses) or `profit`. [rows] are the months of
@@ -33,11 +34,11 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context).session;
     final hour = DateTime.now().hour;
-    final greeting = hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening');
+    final greeting = hour < 12 ? 'Good morning'.tr : (hour < 17 ? 'Good afternoon'.tr : 'Good evening'.tr);
     final sub = switch (s.role) {
-      'achari' => 'Manage manufacturing and stock',
-      'worker' => 'Your daily attendance and basic stock',
-      _ => "Here's your business at a glance",
+      'achari' => 'Manage manufacturing and stock'.tr,
+      'worker' => 'Your daily attendance and basic stock'.tr,
+      _ => "Here's your business at a glance".tr,
     };
 
     return Screen(
@@ -74,9 +75,9 @@ class HomeScreen extends StatelessWidget {
     final top = (d?['top_products'] as List? ?? const []).cast<Map>();
     return ListView(padding: const EdgeInsets.only(bottom: 24), children: [
       _Hero(
-        label: d == null ? 'Today' : "Today's revenue",
+        label: d == null ? 'Today'.tr : "Today's revenue".tr,
         figure: d == null ? niceDate(DateTime.now()) : rupees(d['today_revenue']),
-        note: d == null ? null : "Today's sales: ${numOf(d['today_sales_count']).toInt()}",
+        note: d == null ? null : "Today's sales: {0}".trf([numOf(d['today_sales_count']).toInt()]),
       ),
       if (d != null)
         Padding(
@@ -84,11 +85,11 @@ class HomeScreen extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             gap(16),
             metricGrid([
-              Metric('Low stock', '${numOf(d['low_stock_count']).toInt()}', color: badRed),
-              Metric('Wages due', rupees(d['pending_wages_total']), color: brandGold),
+              Metric('Low stock'.tr, '${numOf(d['low_stock_count']).toInt()}', color: badRed),
+              Metric('Wages due'.tr, rupees(d['pending_wages_total']), color: brandGold),
             ]),
-            if (months != null) ...[heading('Last six months'), MonthChart(months)],
-            if (top.isNotEmpty) heading('Top products'),
+            if (months != null) ...[heading('Last six months'.tr), MonthChart(months)],
+            if (top.isNotEmpty) heading('Top products'.tr),
             for (final p in top)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -117,9 +118,9 @@ class _Hero extends StatelessWidget {
     final scope = AppScope.of(context);
     final s = scope.session;
     final actions = [
-      if (s.can('sales:sale:create')) (Icons.receipt_long, 'New bill', 'bill'),
-      if (s.allows('stock')) (Icons.inventory_2_outlined, 'View stock', 'stock'),
-      if (s.can('sales:customer:write')) (Icons.person_add_alt, 'Add buyer', 'buyers'),
+      if (s.can('sales:sale:create')) (Icons.receipt_long, 'New bill'.tr, 'bill'),
+      if (s.allows('stock')) (Icons.inventory_2_outlined, 'View stock'.tr, 'stock'),
+      if (s.can('sales:customer:write')) (Icons.person_add_alt, 'Add buyer'.tr, 'buyers'),
     ];
     return Stack(children: [
       Padding(
@@ -202,10 +203,10 @@ class _MonthChartState extends State<MonthChart> {
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'sales', label: Text('Sales')),
-              ButtonSegment(value: 'spending', label: Text('Spending')),
-              ButtonSegment(value: 'profit', label: Text('Profit')),
+            segments: [
+              ButtonSegment(value: 'sales', label: Text('Sales'.tr)),
+              ButtonSegment(value: 'spending', label: Text('Spending'.tr)),
+              ButtonSegment(value: 'profit', label: Text('Profit'.tr)),
             ],
             selected: {_what},
             showSelectedIcon: false,

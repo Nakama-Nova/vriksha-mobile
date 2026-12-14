@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:geolocator/geolocator.dart';
+import 'lang.dart';
 
 /// The phone's position as the server wants it for a check-in or check-out
 /// (POST /attendance/me/check-in and /check-out). The server picks the plant unit from it.
@@ -30,16 +31,16 @@ typedef PositionSource = Future<GeoFix> Function();
 /// Ask for permission if needed, then read one good position. Throws [LocationProblem].
 Future<GeoFix> currentFix() async {
   if (!await Geolocator.isLocationServiceEnabled()) {
-    throw const LocationProblem('Location is switched off on this phone. Turn it on, then try again.',
+    throw LocationProblem('Location is switched off on this phone. Turn it on, then try again.'.tr,
         fix: LocationFix.locationSettings);
   }
   var permission = await Geolocator.checkPermission();
   if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
   if (permission == LocationPermission.denied) {
-    throw const LocationProblem('Allow location for this app, so your position can be sent with your check-in.');
+    throw LocationProblem('Allow location for this app, so your position can be sent with your check-in.'.tr);
   }
   if (permission == LocationPermission.deniedForever) {
-    throw const LocationProblem('Location is blocked for this app. Allow it in the app settings, then try again.',
+    throw LocationProblem('Location is blocked for this app. Allow it in the app settings, then try again.'.tr,
         fix: LocationFix.appSettings);
   }
   try {
@@ -47,11 +48,11 @@ Future<GeoFix> currentFix() async {
       locationSettings: const LocationSettings(accuracy: LocationAccuracy.best, timeLimit: Duration(seconds: 25)),
     );
     if (p.isMocked) {
-      throw const LocationProblem('A fake location is switched on. Turn it off to check in.');
+      throw LocationProblem('A fake location is switched on. Turn it off to check in.'.tr);
     }
     return GeoFix(p.latitude, p.longitude, p.accuracy);
   } on TimeoutException {
-    throw const LocationProblem('The phone could not find its position. Go outside or near a window and try again.');
+    throw LocationProblem('The phone could not find its position. Go outside or near a window and try again.'.tr);
   }
 }
 

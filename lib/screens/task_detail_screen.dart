@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'notices_screen.dart';
 import 'tasks_screen.dart';
+import '../lang.dart';
 
 /// One task: where it stands, one-tap moves, its history and comments.
 class TaskDetailScreen extends StatefulWidget {
@@ -78,7 +79,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     final t = _task;
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: BrandAppBar(title: t?.number.isNotEmpty == true ? t!.number : 'Task', back: true),
+      appBar: BrandAppBar(title: t?.number.isNotEmpty == true ? t!.number : 'Task'.tr, back: true),
       body: t == null
           ? Center(
               child: _error != null
@@ -98,14 +99,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                       controller: _note,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
-                      decoration: const InputDecoration(hintText: 'Write a comment'),
+                      decoration: InputDecoration(hintText: 'Write a comment'.tr),
                     ),
                   ),
                   const SizedBox(width: 8),
                   IconButton.filled(
                     onPressed: _sending ? null : _send,
                     icon: const Icon(Icons.send),
-                    tooltip: 'Send comment',
+                    tooltip: 'Send comment'.tr,
                   ),
                 ]),
               ),
@@ -123,26 +124,26 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       Wrap(spacing: 8, runSpacing: 6, children: [
         StatusChip(columnLabel(t.status), columnColor(t.status), fill: true),
         StatusChip(priorityLabel(t.priority), priorityColor(t.priority)),
-        if (t.overdue) const StatusChip('Overdue', badRed),
+        if (t.overdue) StatusChip('Overdue'.tr, badRed),
       ]),
       const SizedBox(height: 12),
       Text(
         [
-          t.assigneeName == null ? 'Not given to anyone yet' : 'With ${t.assigneeName}',
-          if (due.isNotEmpty) 'due $due',
+          t.assigneeName == null ? 'Not given to anyone yet'.tr : 'With {0}'.trf([t.assigneeName]),
+          if (due.isNotEmpty) 'due {0}'.trf([due]),
         ].join('  ·  '),
         style: const TextStyle(fontSize: 13, color: textMuted),
       ),
       if (t.status == 'blocked' && t.blockedReason != null)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text('Blocked: ${t.blockedReason}', style: const TextStyle(color: badRed)),
+          child: Text('Blocked: {0}'.trf([t.blockedReason]), style: const TextStyle(color: badRed)),
         ),
       if (t.description != null && t.description!.isNotEmpty)
         Padding(padding: const EdgeInsets.only(top: 12), child: Text(t.description!)),
       const SizedBox(height: 16),
       if (closed)
-        const WarmCard(child: Text('This task was cancelled.'))
+        WarmCard(child: Text('This task was cancelled.'.tr))
       else
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (next != null) FilledButton(onPressed: () => _move(next.status), child: Text(next.label)),
@@ -151,16 +152,16 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
               OutlinedButton(onPressed: () => _move(s), child: Text(columnLabel(s))),
         ]),
       const SizedBox(height: 22),
-      Text('History', style: serif(20)),
+      Text('History'.tr, style: serif(20)),
       const SizedBox(height: 6),
-      if (t.history.isEmpty) const Text('Nothing yet.', style: TextStyle(color: textMuted)),
+      if (t.history.isEmpty) Text('Nothing yet.'.tr, style: TextStyle(color: textMuted)),
       for (final e in t.history.reversed)
         ListTile(
           contentPadding: EdgeInsets.zero,
           dense: true,
           leading: Icon(e.isComment ? Icons.chat_bubble_outline : Icons.history, color: brandGold, size: 20),
           title: e.isComment
-              ? Text('${e.actorName ?? 'Someone'}: ${e.text}', style: const TextStyle(fontSize: 14))
+              ? Text('${e.actorName ?? 'Someone'.tr}: ${e.text}', style: const TextStyle(fontSize: 14))
               : Text(e.text, style: const TextStyle(fontSize: 14)),
           subtitle: Text(NoticesScreen.when(e.createdAt), style: const TextStyle(fontSize: 12)),
         ),

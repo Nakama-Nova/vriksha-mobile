@@ -7,6 +7,7 @@ import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
 import 'documents_page.dart' show checkDocument, docType;
+import '../lang.dart';
 
 // The website's Journal: write a post, add photos, preview it and publish it. A manager sends a
 // post for approval; the owner approves it, sends it back with a note, or takes it down. As the
@@ -16,12 +17,12 @@ import 'documents_page.dart' show checkDocument, docType;
 const _base = '/site/journal';
 const _publishRight = 'site:journal:publish';
 
-const postStatus = {
-  'editing': 'Draft',
-  'submitted': 'Waiting for approval',
-  'returned': 'Sent back',
-  'live': 'On the website',
-  'live_with_changes': 'On the website, changes not published',
+Map<String, String> get postStatus => {
+  'editing': 'Draft'.tr,
+  'submitted': 'Waiting for approval'.tr,
+  'returned': 'Sent back'.tr,
+  'live': 'On the website'.tr,
+  'live_with_changes': 'On the website, changes not published'.tr,
 };
 
 /// What the editor holds for [post]: the draft being worked on, else what is on the website.
@@ -39,18 +40,18 @@ Map<String, Object?> postContent(Map? post) {
 List<String> parseTags(String text) => [for (final t in text.split(',')) if (t.trim().isNotEmpty) t.trim()];
 
 String? postProblem(Map<String, Object?> content) {
-  if ('${content['title']}'.isEmpty) return 'Give the post a title first.';
+  if ('${content['title']}'.isEmpty) return 'Give the post a title first.'.tr;
   final tags = content['tags'] as List;
-  if (tags.length > 5 || tags.any((t) => '$t'.length > 30)) return 'Up to 5 tags, each 30 letters at most.';
+  if (tags.length > 5 || tags.any((t) => '$t'.length > 30)) return 'Up to 5 tags, each 30 letters at most.'.tr;
   return null;
 }
 
 String postState(Map? post) {
-  if (post == null) return 'New post';
+  if (post == null) return 'New post'.tr;
   var words = postStatus[post['draft'] == null ? 'live' : post['draft_state'] ?? 'editing'] ?? '';
-  if (post['live'] != null && post['draft'] != null) words += ' (the website still shows the earlier version)';
-  if (post['review_note'] != null) words += '\nSent back: ${post['review_note']}';
-  if (post['can_edit'] != true) words += '\nSomeone else wrote this: you can read it.';
+  if (post['live'] != null && post['draft'] != null) words += ' (the website still shows the earlier version)'.tr;
+  if (post['review_note'] != null) words += '\nSent back: {0}'.trf([post['review_note']]);
+  if (post['can_edit'] != true) words += '\nSomeone else wrote this: you can read it.'.tr;
   return words;
 }
 
@@ -154,22 +155,22 @@ class _JournalScreenState extends State<JournalScreen> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Journal',
-        subtitle: "Posts for the website's Journal",
-        fab: addFab('New post', () => _edit(null)),
+        title: 'Journal'.tr,
+        subtitle: "Posts for the website's Journal".tr,
+        fab: addFab('New post'.tr, () => _edit(null)),
         body: Loader<List>(
           key: ValueKey(_round),
           load: (api) async => await api.getJson(_base) as List,
           builder: (c, posts, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 96), children: [
-            hint("A manager's post goes on the website when the owner approves it."),
+            hint("A manager's post goes on the website when the owner approves it.".tr),
             gap(),
-            if (posts.isEmpty) const Text('No posts yet. Write one with New post.', style: TextStyle(color: textMuted)),
+            if (posts.isEmpty) Text('No posts yet. Write one with New post.'.tr, style: TextStyle(color: textMuted)),
             for (final p in posts)
               RowCard(
                 title: '${p['title']}',
                 lines: [
                   postStatus[p['status']] ?? '${p['status']}',
-                  '${p['mine'] == true ? 'You' : 'Someone else'} · changed ${showDate(p['updated_at'])}',
+                  '{0} · changed {1}'.trf([p['mine'] == true ? 'You'.tr : 'Someone else'.tr, showDate(p['updated_at'])]),
                 ],
                 onTap: () => _edit('${p['id']}'),
               ),
@@ -239,7 +240,7 @@ class _PostEditorState extends State<PostEditor> {
   /// Run a server step with the buttons off; true when it went through.
   Future<bool> _step(Future<void> Function() call, {String? done}) async {
     setState(() => _busy = true);
-    final ok = await guard(context, call, done: done);
+    final ok = await guard(context, call, done: done?.tr);
     if (mounted) setState(() => _busy = false);
     return ok;
   }
@@ -272,34 +273,34 @@ class _PostEditorState extends State<PostEditor> {
   }
 
   bool _unsaved() {
-    if (_dirty) snack(context, 'You changed the text. Save or publish it first.');
+    if (_dirty) snack(context, 'You changed the text. Save or publish it first.'.tr);
     return _dirty;
   }
 
   Future<void> _sendBack() async {
     if (_unsaved()) return;
-    final v = await showForm(context, 'Send back', const [F('note', 'What should be changed?', kind: K.multiline, required: true)],
-        ok: 'Send back', check: (v) => '${v['note']}'.length > 500 ? 'Up to 500 characters.' : null);
+    final v = await showForm(context, 'Send back'.tr, [F('note', 'What should be changed?'.tr, kind: K.multiline, required: true)],
+        ok: 'Send back'.tr, check: (v) => '${v['note']}'.length > 500 ? 'Up to 500 characters.'.tr : null);
     if (v == null || !mounted) return;
     final api = _api;
     await _step(
         () async => _load(await api.postJson('$_base/${_post!['id']}/return', {'version': _post!['version'], 'note': v['note']}) as Map),
-        done: 'Sent back');
+        done: 'Sent back'.tr);
   }
 
   Future<void> _takeDown() async {
     if (_unsaved()) return;
-    if (!await confirm(context, 'Take off the website', 'Take this post off the website? It is kept here as a draft.') || !mounted) return;
+    if (!await confirm(context, 'Take off the website'.tr, 'Take this post off the website? It is kept here as a draft.'.tr) || !mounted) return;
     final api = _api;
     await _step(() async => _load(await api.postJson('$_base/${_post!['id']}/unpublish', {'version': _post!['version']}) as Map),
-        done: 'Taken off the website');
+        done: 'Taken off the website'.tr);
   }
 
   Future<void> _delete() async {
-    final live = _post!['live'] != null ? ' It is on the website now.' : '';
-    if (!await confirm(context, 'Delete post', 'Delete this post and its photos for good?$live', ok: 'Delete') || !mounted) return;
+    final live = _post!['live'] != null ? ' It is on the website now.'.tr : '';
+    if (!await confirm(context, 'Delete post'.tr, 'Delete this post and its photos for good?{0}'.trf([live]), ok: 'Delete'.tr) || !mounted) return;
     final api = _api;
-    if (await _step(() => api.deleteJson('$_base/${_post!['id']}', {'version': '${_post!['version']}'}), done: 'Deleted')) {
+    if (await _step(() => api.deleteJson('$_base/${_post!['id']}', {'version': '${_post!['version']}'}), done: 'Deleted'.tr)) {
       _leave();
     }
   }
@@ -317,11 +318,11 @@ class _PostEditorState extends State<PostEditor> {
     if (file == null || !mounted) return;
     final problem = (docType(file.name)?.startsWith('image/') ?? false)
         ? checkDocument(file.name, await file.length())
-        : 'Only photos (JPG, PNG, WebP) can be added.';
+        : 'Only photos (JPG, PNG, WebP) can be added.'.tr;
     if (!mounted) return;
     if (problem != null) return snack(context, problem);
-    final v = await showForm(context, 'Add a photo',
-        const [F('alt', 'What does the photo show?', hint: 'Read aloud to people who cannot see it')], ok: 'Add');
+    final v = await showForm(context, 'Add a photo'.tr,
+        [F('alt', 'What does the photo show?'.tr, hint: 'Read aloud to people who cannot see it'.tr)], ok: 'Add'.tr);
     if (v == null || !mounted) return;
     if (_post == null && !await _save(done: null)) return;
     if (!mounted) return;
@@ -331,7 +332,7 @@ class _PostEditorState extends State<PostEditor> {
       final photo = await api.postFile('$_base/${_post!['id']}/photos', await file.readAsBytes(), file.name, docType(file.name)!,
           {if (alt.isNotEmpty) 'alt': alt.length > 200 ? alt.substring(0, 200) : alt});
       _post = {..._post!, 'photos': [..._photos, photo as Map]};
-    }, done: 'Photo added');
+    }, done: 'Photo added'.tr);
   }
 
   /// Put [text] where the cursor is (at the end when the box was never touched).
@@ -358,15 +359,15 @@ class _PostEditorState extends State<PostEditor> {
   }
 
   Future<void> _link() async {
-    final v = await showForm(context, 'Add a link', const [F('address', 'Address', required: true, hint: 'https://… or a page such as /shop')],
-        ok: 'Add');
+    final v = await showForm(context, 'Add a link'.tr, [F('address', 'Address'.tr, required: true, hint: 'https://… or a page such as /shop')],
+        ok: 'Add'.tr);
     if (v != null && mounted) _insert((words) => '[${words.isEmpty ? 'link' : words}](${v['address']})');
   }
 
   void _photoMenu(Map photo) {
-    actionSheet(context, '${photo['alt'] ?? 'Photo'}', [
-      ('Insert in text', () => _insert((_) => '\n\n![${altWords(photo['alt'])}](${photo['url']})\n\n')),
-      (_cover == photo['id'] ? 'Remove cover' : 'Use as cover', () => setState(() => _cover = _cover == photo['id'] ? null : photo['id'])),
+    actionSheet(context, '${photo['alt'] ?? 'Photo'.tr}', [
+      ('Insert in text'.tr, () => _insert((_) => '\n\n![${altWords(photo['alt'])}](${photo['url']})\n\n')),
+      (_cover == photo['id'] ? 'Remove cover'.tr : 'Use as cover'.tr, () => setState(() => _cover = _cover == photo['id'] ? null : photo['id'])),
     ]);
   }
 
@@ -389,54 +390,54 @@ class _PostEditorState extends State<PostEditor> {
     return PopScope(
       canPop: _leaving || !(may.edit && _dirty),
       onPopInvokedWithResult: (didPop, _) async {
-        if (!didPop && await confirm(context, 'Close', 'Close without saving your changes?')) _leave();
+        if (!didPop && await confirm(context, 'Close'.tr, 'Close without saving your changes?'.tr)) _leave();
       },
       child: Screen(
-        title: 'Journal post',
+        title: 'Journal post'.tr,
         body: ListView(padding: const EdgeInsets.all(16), children: [
           hint(postState(_post)),
           gap(),
-          _field(_title, 'Title', may.edit, max: 120),
-          _field(_summary, 'Summary', may.edit, max: 200, hintText: 'One sentence shown in the list (needed to publish)'),
-          _field(_tags, 'Tags', may.edit, hintText: 'Separated by commas (up to 5)'),
+          _field(_title, 'Title'.tr, may.edit, max: 120),
+          _field(_summary, 'Summary'.tr, may.edit, max: 200, hintText: 'One sentence shown in the list (needed to publish)'.tr),
+          _field(_tags, 'Tags'.tr, may.edit, hintText: 'Separated by commas (up to 5)'.tr),
           gap(),
           if (may.edit)
             Wrap(spacing: 8, children: [
-              ActionChip(label: const Text('Heading'), onPressed: () => _startLine('## ')),
-              ActionChip(label: const Text('Bold'), onPressed: () => _insert((t) => '**${t.isEmpty ? 'text' : t}**')),
-              ActionChip(label: const Text('Italic'), onPressed: () => _insert((t) => '*${t.isEmpty ? 'text' : t}*')),
-              ActionChip(label: const Text('List'), onPressed: () => _startLine('- ')),
-              ActionChip(label: const Text('Link…'), onPressed: _link),
+              ActionChip(label: Text('Heading'.tr), onPressed: () => _startLine('## ')),
+              ActionChip(label: Text('Bold'.tr), onPressed: () => _insert((t) => '**${t.isEmpty ? 'text' : t}**')),
+              ActionChip(label: Text('Italic'.tr), onPressed: () => _insert((t) => '*${t.isEmpty ? 'text' : t}*')),
+              ActionChip(label: Text('List'.tr), onPressed: () => _startLine('- ')),
+              ActionChip(label: Text('Link…'.tr), onPressed: _link),
             ]),
           gap(8),
-          _field(_body, 'Write the post here', may.edit, max: 20000, lines: 8),
-          if (_photos.isNotEmpty) heading('Photos'),
+          _field(_body, 'Write the post here'.tr, may.edit, max: 20000, lines: 8),
+          if (_photos.isNotEmpty) heading('Photos'.tr),
           for (final p in _photos)
             RowCard(
-              title: '${p['alt'] ?? 'No description'}',
-              lines: [if (p['id'] == _cover) 'Cover'],
+              title: '${p['alt'] ?? 'No description'.tr}',
+              lines: [if (p['id'] == _cover) 'Cover'.tr],
               onTap: may.edit ? () => _photoMenu(p) : null,
             ),
           if (may.edit) ...[
             gap(8),
             Row(children: [
-              Expanded(child: button('Take a photo', () => _addPhoto(ImageSource.camera))),
+              Expanded(child: button('Take a photo'.tr, () => _addPhoto(ImageSource.camera))),
               const SizedBox(width: 10),
-              Expanded(child: button('Choose a photo', () => _addPhoto(ImageSource.gallery))),
+              Expanded(child: button('Choose a photo'.tr, () => _addPhoto(ImageSource.gallery))),
             ]),
           ],
           gap(14),
-          button('Preview', () => pushScoped(context, PostPreview(_content, _photos))),
+          button('Preview'.tr, () => pushScoped(context, PostPreview(_content, _photos))),
           gap(8),
-          if (may.edit) ...[button('Save draft', _save), gap(8)],
-          if (may.submit) ...[button('Send for approval', () => _send('submit', 'Sent for approval'), primary: true), gap(8)],
+          if (may.edit) ...[button('Save draft'.tr, _save), gap(8)],
+          if (may.submit) ...[button('Send for approval'.tr, () => _send('submit', 'Sent for approval'.tr), primary: true), gap(8)],
           if (may.publish) ...[
-            button(may.approve ? 'Approve and publish' : 'Publish', () => _send('publish', 'Published'), primary: true),
+            button(may.approve ? 'Approve and publish'.tr : 'Publish'.tr, () => _send('publish', 'Published'.tr), primary: true),
             gap(8),
           ],
-          if (may.sendBack) ...[button('Send back…', _sendBack), gap(8)],
-          if (may.takeDown) ...[button('Take off the website', _takeDown), gap(8)],
-          if (may.delete) button('Delete', _delete),
+          if (may.sendBack) ...[button('Send back…'.tr, _sendBack), gap(8)],
+          if (may.takeDown) ...[button('Take off the website'.tr, _takeDown), gap(8)],
+          if (may.delete) button('Delete'.tr, _delete),
         ]),
       ),
     );
@@ -455,19 +456,19 @@ class PostPreview extends StatelessWidget {
     final cover = photos.where((p) => p['id'] == content['cover_photo_id']).firstOrNull;
     final links = postLinks(body);
     return Screen(
-      title: 'Preview',
+      title: 'Preview'.tr,
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('${content['title']}'.isEmpty ? 'No title yet' : '${content['title']}', style: serif(28)),
+        Text('${content['title']}'.isEmpty ? 'No title yet'.tr : '${content['title']}', style: serif(28)),
         gap(8),
-        Text('${content['summary']}'.isEmpty ? 'No summary yet' : '${content['summary']}', style: const TextStyle(color: textMuted)),
+        Text('${content['summary']}'.isEmpty ? 'No summary yet'.tr : '${content['summary']}', style: const TextStyle(color: textMuted)),
         gap(12),
-        if (cover != null) ...[_Photo('${cover['url']}'), hint('Cover: ${cover['alt'] ?? 'no description'}'), gap(12)],
+        if (cover != null) ...[_Photo('${cover['url']}'), hint('Cover: {0}'.trf([cover['alt'] ?? 'no description'.tr])), gap(12)],
         for (final (kind, words, url) in previewBlocks(body)) ...[
           if (kind == 'picture' && photos.any((p) => p['url'] == url)) ...[
             _Photo(url!),
-            hint(words.isEmpty ? 'No description' : words),
+            hint(words.isEmpty ? 'No description'.tr : words),
           ] else if (kind == 'picture')
-            hint("A picture that is not one of this post's photos.")
+            hint("A picture that is not one of this post's photos.".tr)
           else if (kind == 'heading')
             Text(words, style: serif(22))
           else if (kind == 'item')
@@ -477,7 +478,7 @@ class PostPreview extends StatelessWidget {
           gap(10),
         ],
         gap(12),
-        hint(links.isEmpty ? 'No links in this post.' : 'Links in this post:\n${links.join('\n')}'),
+        hint(links.isEmpty ? 'No links in this post.'.tr : 'Links in this post:\n{0}'.trf([links.join('\n')])),
       ]),
     );
   }
@@ -498,7 +499,7 @@ class _PhotoState extends State<_Photo> {
   Widget build(BuildContext context) => FutureBuilder(
         future: _bytes,
         builder: (_, got) {
-          const broken = Text('This picture cannot be shown here.', style: TextStyle(color: textMuted));
+          final broken = Text('This picture cannot be shown here.'.tr, style: TextStyle(color: textMuted));
           if (got.hasError) return broken;
           final bytes = got.data;
           if (bytes == null) return const Center(child: CircularProgressIndicator());

@@ -7,6 +7,7 @@ import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
 import 'documents_page.dart' show checkDocument, docType;
+import '../lang.dart';
 
 // Agreements with private parties for a demolition, and each person's own signature picture. A
 // manager drafts; the owner reads, approves and signs; the printout is signed in ink by both
@@ -16,26 +17,26 @@ const approveRight = 'demolition:agreement:approve';
 const signatureRight = 'people:signature:write';
 const _write = 'demolition:building:write';
 
-const agreementStatusWords = {
-  'draft': 'Draft',
-  'pending': "Waiting for the owner's approval",
-  'approved': 'Approved and signed by the owner. Print it for the other party',
-  'signed': 'Signed by both sides',
-  'cancelled': 'Cancelled',
+Map<String, String> get agreementStatusWords => {
+  'draft': 'Draft'.tr,
+  'pending': "Waiting for the owner's approval".tr,
+  'approved': 'Approved and signed by the owner. Print it for the other party'.tr,
+  'signed': 'Signed by both sides'.tr,
+  'cancelled': 'Cancelled'.tr,
 };
-const _government = "Government work is signed on the department's own agreement or work order, so none is "
-    'written here. Keep a photo of theirs under Pictures, as a paper or slip.';
-const _ink = 'A signature picture on a printout is not a legal e-signature. Print it, have both sides '
-    'sign in ink with two witnesses on stamp paper, then upload the signed copy.';
+String get _government => "Government work is signed on the department's own agreement or work order, so none is "
+    'written here. Keep a photo of theirs under Pictures, as a paper or slip.'.tr;
+String get _ink => 'A signature picture on a printout is not a legal e-signature. Print it, have both sides '
+    'sign in ink with two witnesses on stamp paper, then upload the signed copy.'.tr;
 
 String agreementStatus(Map a) {
   String day(Object? v) => '${v ?? ''}'.length > 10 ? '$v'.substring(0, 10) : '${v ?? ''}';
   return [
     '${a['number']}  ·  ${agreementStatusWords[a['status']] ?? a['status']}',
-    if (a['return_note'] != null) 'Sent back: ${a['return_note']}',
-    if (a['approved_by_name'] != null) 'Approved by ${a['approved_by_name']} on ${day(a['approved_at'])}',
-    if (a['signed_on'] != null) 'Both signed on ${a['signed_on']}, ${(a['signed_files'] as List).length} file(s) of the signed copy',
-    if (a['cancel_reason'] != null) 'Cancelled: ${a['cancel_reason']}',
+    if (a['return_note'] != null) 'Sent back: {0}'.trf([a['return_note']]),
+    if (a['approved_by_name'] != null) 'Approved by {0} on {1}'.trf([a['approved_by_name'], day(a['approved_at'])]),
+    if (a['signed_on'] != null) 'Both signed on {0}, {1} file(s) of the signed copy'.trf([a['signed_on'], (a['signed_files'] as List).length]),
+    if (a['cancel_reason'] != null) 'Cancelled: {0}'.trf([a['cancel_reason']]),
   ].join('\n');
 }
 
@@ -57,9 +58,9 @@ Set<String> agreementActions(Map? a, {required bool write, required bool approve
 }
 
 String? wordingProblem(String title, String body) {
-  if (title.trim().length < 3) return 'Give it a heading.';
+  if (title.trim().length < 3) return 'Give it a heading.'.tr;
   final n = body.trim().length;
-  return n < 20 || n > 20000 ? 'The wording must be between 20 and 20,000 letters.' : null;
+  return n < 20 || n > 20000 ? 'The wording must be between 20 and 20,000 letters.'.tr : null;
 }
 
 /// The signature picture, or null when none is uploaded yet.
@@ -78,7 +79,7 @@ Future<XFile?> _pickPhoto(BuildContext c, ImageSource source) async {
   if (file == null || !c.mounted) return null;
   final problem = (docType(file.name)?.startsWith('image/') ?? false)
       ? checkDocument(file.name, await file.length())
-      : 'Only photos (JPG, PNG, WebP) can be added.';
+      : 'Only photos (JPG, PNG, WebP) can be added.'.tr;
   if (problem == null) return file;
   if (c.mounted) snack(c, problem);
   return null;
@@ -103,36 +104,36 @@ class _SignatureScreenState extends State<SignatureScreen> {
         context,
         () async => api.postFile('/demolition/my-signature', await file.readAsBytes(), file.name, docType(file.name)!, const {},
             method: 'PUT'),
-        done: 'Saved');
+        done: 'Saved'.tr);
     if (mounted) setState(() => _round++);
   }
 
   Future<void> _remove() async {
-    if (!await confirm(context, 'My signature', 'Remove your signature picture?', ok: 'Remove') || !mounted) return;
+    if (!await confirm(context, 'My signature'.tr, 'Remove your signature picture?'.tr, ok: 'Remove'.tr) || !mounted) return;
     final api = AppScope.of(context).session.api;
-    await guard(context, () => api.deleteJson('/demolition/my-signature'), done: 'Removed');
+    await guard(context, () => api.deleteJson('/demolition/my-signature'), done: 'Removed'.tr);
     if (mounted) setState(() => _round++);
   }
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'My signature',
+        title: 'My signature'.tr,
         body: Loader<(Uint8List?,)>(
           key: ValueKey(_round),
           load: (api) async => (await mySignature(api),),
           builder: (c, got, _) => ListView(padding: const EdgeInsets.all(16), children: [
             hint('Sign on plain white paper with a dark pen and photograph it close up. Only you can see it, and only '
-                'your own approval or sending for approval puts it on a letter.'),
+                'your own approval or sending for approval puts it on a letter.'.tr),
             gap(14),
             if (got.$1 == null)
-              const Text('No signature uploaded yet.', style: TextStyle(color: textMuted))
+              Text('No signature uploaded yet.'.tr, style: TextStyle(color: textMuted))
             else
               Image.memory(got.$1!, height: 140),
             gap(14),
-            FilledButton(onPressed: () => _upload(ImageSource.camera), child: const Text('Photograph my signature')),
+            FilledButton(onPressed: () => _upload(ImageSource.camera), child: Text('Photograph my signature'.tr)),
             gap(8),
-            OutlinedButton(onPressed: () => _upload(ImageSource.gallery), child: const Text('Choose a picture')),
-            if (got.$1 != null) ...[gap(8), TextButton(onPressed: _remove, child: const Text('Remove'))],
+            OutlinedButton(onPressed: () => _upload(ImageSource.gallery), child: Text('Choose a picture'.tr)),
+            if (got.$1 != null) ...[gap(8), TextButton(onPressed: _remove, child: Text('Remove'.tr))],
           ]),
         ),
       );
@@ -161,7 +162,7 @@ class _AgreementEditorState extends State<AgreementEditor> {
   }
 
   Future<void> _reset() async {
-    if (!await confirm(context, 'Start again', 'Replace your wording with the template?') || !mounted) return;
+    if (!await confirm(context, 'Start again'.tr, 'Replace your wording with the template?'.tr) || !mounted) return;
     final api = AppScope.of(context).session.api;
     await guard(context, () async {
       final t = await api.getJson('/demolition/buildings/${widget.agreement['building_id']}/agreement-template') as Map;
@@ -182,7 +183,7 @@ class _AgreementEditorState extends State<AgreementEditor> {
       await api.putJson('/demolition/agreements/${widget.agreement['id']}',
           {'title': _title.text.trim(), 'body': _body.text.trim(), 'revision': widget.agreement['revision']});
       if (!mounted) return;
-      snack(context, 'Saved');
+      snack(context, 'Saved'.tr);
       Navigator.pop(context, true);
     } on ApiException catch (e) {
       if (mounted) {
@@ -196,23 +197,23 @@ class _AgreementEditorState extends State<AgreementEditor> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Rewrite ${widget.agreement['number']}',
+        title: 'Rewrite {0}'.trf([widget.agreement['number']]),
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          TextField(controller: _title, maxLength: 160, decoration: const InputDecoration(labelText: 'Heading')),
+          TextField(controller: _title, maxLength: 160, decoration: InputDecoration(labelText: 'Heading'.tr)),
           hint('Leave an empty line between paragraphs and fill in every ____ . The signature and witness lines are '
-              'added on the printout.'),
+              'added on the printout.'.tr),
           gap(),
           TextField(
             controller: _body,
             minLines: 14,
             maxLines: null,
-            decoration: const InputDecoration(labelText: 'Wording', alignLabelWithHint: true),
+            decoration: InputDecoration(labelText: 'Wording'.tr, alignLabelWithHint: true),
           ),
           if (_problem != null) ...[gap(), Text(_problem!, style: const TextStyle(color: badRed))],
           gap(14),
-          FilledButton(onPressed: _busy ? null : _save, child: const Text('Save')),
+          FilledButton(onPressed: _busy ? null : _save, child: Text('Save'.tr)),
           gap(8),
-          TextButton(onPressed: _busy ? null : _reset, child: const Text('Start again from the template')),
+          TextButton(onPressed: _busy ? null : _reset, child: Text('Start again from the template'.tr)),
         ]),
       );
 }
@@ -246,7 +247,7 @@ class _AgreementApprovalState extends State<AgreementApproval> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Read and approve',
+        title: 'Read and approve'.tr,
         body: Loader<(Map, Uint8List?)>(
           key: ValueKey(_round),
           load: (api) async => (await api.getJson('/demolition/agreements/${widget.id}') as Map, await mySignature(api)),
@@ -254,18 +255,18 @@ class _AgreementApprovalState extends State<AgreementApproval> {
             final (a, signature) = got;
             return ListView(padding: const EdgeInsets.all(16), children: [
               Text('${a['title']}', style: serif(22)),
-              hint('${a['building_code']} ${a['building_name']} · with ${a['party_name'] ?? ''} · prepared by ${a['prepared_by_name'] ?? ''}'),
+              hint('{0} {1} · with {2} · prepared by {3}'.trf([a['building_code'], a['building_name'], a['party_name'] ?? '', a['prepared_by_name'] ?? ''])),
               gap(),
               SelectableText('${a['body']}'),
               gap(14),
               if (signature == null) ...[
-                const Text('You have not uploaded your signature yet.', style: TextStyle(color: badRed)),
+                Text('You have not uploaded your signature yet.'.tr, style: TextStyle(color: badRed)),
                 TextButton(
                   onPressed: () async {
                     await pushScoped(c, const SignatureScreen());
                     if (mounted) setState(() => _round++);
                   },
-                  child: const Text('My signature'),
+                  child: Text('My signature'.tr),
                 ),
               ] else
                 Image.memory(signature, height: 70, alignment: Alignment.centerLeft),
@@ -273,15 +274,15 @@ class _AgreementApprovalState extends State<AgreementApproval> {
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
-                title: const Text('I have read all of it and approve it with my signature'),
+                title: Text('I have read all of it and approve it with my signature'.tr),
                 value: _read,
                 onChanged: (v) => setState(() => _read = v == true),
               ),
               FilledButton(
                 onPressed: _read && signature != null && !_busy
-                    ? () => _act('approve', {'revision': a['revision']}, 'Approved and signed')
+                    ? () => _act('approve', {'revision': a['revision']}, 'Approved and signed'.tr)
                     : null,
-                child: const Text('Approve and sign'),
+                child: Text('Approve and sign'.tr),
               ),
               gap(8),
               if (a['status'] == 'pending') ...[
@@ -289,10 +290,10 @@ class _AgreementApprovalState extends State<AgreementApproval> {
                   onPressed: _busy
                       ? null
                       : () async {
-                          final why = await askWhy(c, 'Send back', 'Why is it sent back?');
-                          if (why != null && mounted) await _act('send-back', {'reason': why}, 'Sent back');
+                          final why = await askWhy(c, 'Send back'.tr, 'Why is it sent back?'.tr);
+                          if (why != null && mounted) await _act('send-back', {'reason': why}, 'Sent back'.tr);
                         },
-                  child: const Text('Send back'),
+                  child: Text('Send back'.tr),
                 ),
                 gap(8),
               ],
@@ -305,7 +306,7 @@ class _AgreementApprovalState extends State<AgreementApproval> {
                     });
                   }
                 },
-                child: const Text('Rewrite'),
+                child: Text('Rewrite'.tr),
               ),
             ]);
           },
@@ -333,7 +334,7 @@ class _AgreementScreenState extends State<AgreementScreen> {
 
   Future<void> _do(Future<void> Function(ApiClient api) call, [String done = 'Saved']) async {
     final api = _api;
-    await guard(context, () => call(api), done: done);
+    await guard(context, () => call(api), done: done.tr);
     _reload(); // after a refusal too: show what the server really holds
   }
 
@@ -347,7 +348,7 @@ class _AgreementScreenState extends State<AgreementScreen> {
     Map? a;
     final ok = await guard(context,
         () async => a = await api.postJson('/demolition/buildings/${widget.building['id']}/agreements', <String, Object>{}) as Map,
-        done: 'Draft written: fill in the blanks');
+        done: 'Draft written: fill in the blanks'.tr);
     if (!mounted) return;
     if (ok) {
       await _edit(a!);
@@ -359,12 +360,12 @@ class _AgreementScreenState extends State<AgreementScreen> {
   Future<void> _upload(Map a, ImageSource source) async {
     final file = await _pickPhoto(context, source);
     if (file == null || !mounted) return;
-    final v = await showForm(context, 'Signed copy', [F('signed_on', 'Both signed on', kind: K.date, initial: a['signed_on'])]);
+    final v = await showForm(context, 'Signed copy'.tr, [F('signed_on', 'Both signed on'.tr, kind: K.date, initial: a['signed_on'])]);
     if (v == null || !mounted) return;
     await _do(
         (api) async => api.postFile('/demolition/agreements/${a['id']}/signed-copy', await file.readAsBytes(), file.name,
             docType(file.name)!, {'signed_on': '${v['signed_on']}'}),
-        'Signed copy kept');
+        'Signed copy kept'.tr);
   }
 
   Future<void> _openSigned(Map a, int index) async {
@@ -376,7 +377,7 @@ class _AgreementScreenState extends State<AgreementScreen> {
     Uint8List? bytes;
     await guard(context, () async => bytes = await api.getBytes(path));
     if (bytes != null && mounted) {
-      await infoSheet(context, 'Signed copy ${index + 1}', [InteractiveViewer(child: Image.memory(bytes!))]);
+      await infoSheet(context, 'Signed copy {0}'.trf([index + 1]), [InteractiveViewer(child: Image.memory(bytes!))]);
     }
   }
 
@@ -387,33 +388,33 @@ class _AgreementScreenState extends State<AgreementScreen> {
         );
     final id = a?['id'];
     return [
-      if (may.contains('start')) button('Write agreement', _start, primary: true),
+      if (may.contains('start')) button('Write agreement'.tr, _start, primary: true),
       if (may.contains('approve'))
-        button('Read and approve', () async {
+        button('Read and approve'.tr, () async {
           await pushScoped(c, AgreementApproval('$id'));
           _reload();
         }, primary: true),
       if (may.contains('submit'))
-        button('Send for approval', () => _do((api) => api.postJson('/demolition/agreements/$id/submit', <String, Object>{})), primary: true),
-      if (may.contains('edit')) button('Rewrite', () => _edit(a!)),
-      if (may.contains('pdf')) button('Open / print', () => openPdf(c, '/demolition/agreements/$id/pdf', '${a!['number']}')),
+        button('Send for approval'.tr, () => _do((api) => api.postJson('/demolition/agreements/$id/submit', <String, Object>{})), primary: true),
+      if (may.contains('edit')) button('Rewrite'.tr, () => _edit(a!)),
+      if (may.contains('pdf')) button('Open / print'.tr, () => openPdf(c, '/demolition/agreements/$id/pdf', '${a!['number']}')),
       if (may.contains('upload')) ...[
-        button('Photograph the signed copy', () => _upload(a!, ImageSource.camera), primary: true),
-        button('Choose a picture of it', () => _upload(a!, ImageSource.gallery)),
+        button('Photograph the signed copy'.tr, () => _upload(a!, ImageSource.camera), primary: true),
+        button('Choose a picture of it'.tr, () => _upload(a!, ImageSource.gallery)),
       ],
       if (may.contains('signed'))
-        for (var i = 0; i < (a!['signed_files'] as List).length; i++) button('Open signed copy ${i + 1}', () => _openSigned(a, i)),
+        for (var i = 0; i < (a!['signed_files'] as List).length; i++) button('Open signed copy {0}'.trf([i + 1]), () => _openSigned(a, i)),
       if (may.contains('reopen'))
-        button('Reopen to change', () => _do((api) => api.postJson('/demolition/agreements/$id/reopen', <String, Object>{}))),
+        button('Reopen to change'.tr, () => _do((api) => api.postJson('/demolition/agreements/$id/reopen', <String, Object>{}))),
       if (may.contains('cancel'))
-        button('Cancel agreement', () async {
-          final why = await askWhy(c, 'Cancel agreement', 'Why is it cancelled?');
+        button('Cancel agreement'.tr, () async {
+          final why = await askWhy(c, 'Cancel agreement'.tr, 'Why is it cancelled?'.tr);
           if (why != null && mounted) await _do((api) => api.postJson('/demolition/agreements/$id/cancel', {'reason': why}));
         }),
       if (may.contains('delete'))
-        button('Delete draft', () async {
-          if (await confirm(c, 'Delete draft', 'Delete draft ${a!['number']}?', ok: 'Delete') && mounted) {
-            await _do((api) => api.deleteJson('/demolition/agreements/$id'), 'Deleted');
+        button('Delete draft'.tr, () async {
+          if (await confirm(c, 'Delete draft'.tr, 'Delete draft {0}?'.trf([a!['number']]), ok: 'Delete'.tr) && mounted) {
+            await _do((api) => api.deleteJson('/demolition/agreements/$id'), 'Deleted'.tr);
           }
         }),
     ];
@@ -424,10 +425,10 @@ class _AgreementScreenState extends State<AgreementScreen> {
     final s = AppScope.of(context).session;
     final b = widget.building;
     if (b['client_kind'] != 'private') {
-      return const Screen(title: 'Agreement', body: Padding(padding: EdgeInsets.all(16), child: Text(_government)));
+      return Screen(title: 'Agreement'.tr, body: Padding(padding: const EdgeInsets.all(16), child: Text(_government)));
     }
     return Screen(
-      title: 'Agreement',
+      title: 'Agreement'.tr,
       subtitle: '${b['code']}  ${b['name']}',
       body: Loader<List>(
         key: ValueKey(_round),
@@ -437,10 +438,10 @@ class _AgreementScreenState extends State<AgreementScreen> {
           final a = (rows.where((r) => r['status'] != 'cancelled').firstOrNull ?? rows.firstOrNull) as Map?;
           final may = agreementActions(a, write: s.can(_write, b['place_id']), approve: s.can(approveRight));
           return ListView(padding: const EdgeInsets.all(16), children: [
-            Text(a == null ? 'No agreement written yet.' : agreementStatus(a), style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(a == null ? 'No agreement written yet.'.tr : agreementStatus(a), style: const TextStyle(fontWeight: FontWeight.w600)),
             gap(14),
             ..._buttons(c, a, may),
-            if (s.can(signatureRight)) TextButton(onPressed: () => pushScoped(c, const SignatureScreen()), child: const Text('My signature')),
+            if (s.can(signatureRight)) TextButton(onPressed: () => pushScoped(c, const SignatureScreen()), child: Text('My signature'.tr)),
             if (a != null) ...[
               heading('${a['title']}'),
               SelectableText('${a['body']}'),

@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import '../uploader.dart';
 import 'new_scan_screen.dart';
+import '../lang.dart';
 
 String sizeText(int bytes) => bytes >= 1024 * 1024 * 1024
     ? '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB'
@@ -73,11 +74,11 @@ class _ScansScreenState extends State<ScansScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Cancel this scan?'),
-        content: const Text('Its photos are removed from the server.'),
+        title: Text('Cancel this scan?'.tr),
+        content: Text('Its photos are removed from the server.'.tr),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Cancel scan')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text('Keep'.tr)),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Cancel scan'.tr)),
         ],
       ),
     );
@@ -132,11 +133,11 @@ class _ScansScreenState extends State<ScansScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Discard this upload?'),
-        content: const Text('What was already sent is removed from the server.'),
+        title: Text('Discard this upload?'.tr),
+        content: Text('What was already sent is removed from the server.'.tr),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Discard')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text('Keep'.tr)),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Discard'.tr)),
         ],
       ),
     );
@@ -162,8 +163,8 @@ class _ScansScreenState extends State<ScansScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: BrandAppBar(
-        title: widget.session.can('scans:job:process') ? 'All scans' : 'My scans',
-        subtitle: waiting > 0 ? '$waiting waiting for the workshop PC' : null,
+        title: widget.session.can('scans:job:process') ? 'All scans'.tr : 'My scans'.tr,
+        subtitle: waiting > 0 ? '{0} waiting for the workshop PC'.trf([waiting]) : null,
         onMenu: AppScope.of(context).menu,
       ),
       body: RefreshIndicator(
@@ -184,7 +185,7 @@ class _ScansScreenState extends State<ScansScreen> {
               FilledButton.icon(
                 onPressed: _newScan,
                 icon: const Icon(Icons.add_a_photo_outlined),
-                label: const Text('New scan'),
+                label: Text('New scan'.tr),
               ),
               const SizedBox(height: 14),
             ],
@@ -193,8 +194,8 @@ class _ScansScreenState extends State<ScansScreen> {
             else if (scans == null)
               const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
             else if (scans.isEmpty)
-              const WarmCard(
-                child: Text('No scans yet. Tap "New scan" and walk around the piece taking photos.'),
+              WarmCard(
+                child: Text('No scans yet. Tap "New scan" and walk around the piece taking photos.'.tr),
               )
             else
               for (final s in scans) ...[
@@ -228,9 +229,9 @@ class _PendingCard extends StatelessWidget {
     final busy = progress != null;
     return WarmCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Unfinished upload', style: TextStyle(fontWeight: FontWeight.w600)),
+        Text('Unfinished upload'.tr, style: TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
-        Text('${pending.sent} of ${pending.files.length} files sent. Send the rest to finish this scan.'),
+        Text('{0} of {1} files sent. Send the rest to finish this scan.'.trf([pending.sent, pending.files.length])),
         if (busy) ...[
           const SizedBox(height: 10),
           LinearProgressIndicator(
@@ -240,7 +241,7 @@ class _PendingCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(4),
           ),
           const SizedBox(height: 4),
-          const Text('Keep the app open.', style: TextStyle(fontSize: 12, color: textMuted)),
+          Text('Keep the app open.'.tr, style: TextStyle(fontSize: 12, color: textMuted)),
         ],
         if (error != null) ...[
           const SizedBox(height: 8),
@@ -248,9 +249,9 @@ class _PendingCard extends StatelessWidget {
         ],
         const SizedBox(height: 8),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          TextButton(onPressed: busy ? null : onDiscard, child: const Text('Discard')),
+          TextButton(onPressed: busy ? null : onDiscard, child: Text('Discard'.tr)),
           const SizedBox(width: 8),
-          FilledButton(onPressed: busy ? null : onResume, child: const Text('Resume')),
+          FilledButton(onPressed: busy ? null : onResume, child: Text('Resume'.tr)),
         ]),
       ]),
     );
@@ -274,8 +275,8 @@ class _ScanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final when = scan.createdAt;
     final date = '${when.day}/${when.month} ${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}';
-    final title = scan.itemName ?? 'Scan $date';
-    final kind = '${scan.shape == 'relief' ? 'Flat carving' : '3D object'}, ${scan.sourceKind == 'video' ? 'video' : 'photos'}';
+    final title = scan.itemName ?? 'Scan {0}'.trf([date]);
+    final kind = '${scan.shape == 'relief' ? 'Flat carving'.tr : '3D object'.tr}, ${scan.sourceKind == 'video' ? 'video'.tr : 'photos'.tr}';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -287,8 +288,8 @@ class _ScanCard extends StatelessWidget {
           ]),
           const SizedBox(height: 8),
           Text(scan.sourceKind == 'video'
-              ? 'Video  ·  ${sizeText(scan.sourceBytes)}'
-              : '${scan.files} photos  ·  ${sizeText(scan.sourceBytes)}'),
+              ? 'Video  ·  {0}'.trf([sizeText(scan.sourceBytes)])
+              : '{0} photos  ·  {1}'.trf([scan.files, sizeText(scan.sourceBytes)])),
           const SizedBox(height: 8),
           Text.rich(TextSpan(children: [
             TextSpan(text: kind, style: const TextStyle(color: brandGold, fontWeight: FontWeight.w500)),
@@ -313,7 +314,7 @@ class _ScanCard extends StatelessWidget {
           if (scan.canCancel)
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton(onPressed: () => onCancel(scan), child: const Text('Cancel')),
+              child: TextButton(onPressed: () => onCancel(scan), child: Text('Cancel'.tr)),
             ),
         ]),
       ),

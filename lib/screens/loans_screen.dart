@@ -4,23 +4,24 @@ import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
 import 'places_screen.dart' show qtyText;
+import '../lang.dart';
 
 // Money borrowed (backend /finance/loans): from relatives and friends, against gold, from a bank
 // or a financier; its interest, and paying it back. The server counts the interest. As the
 // desktop's ui/loans_screen.py.
 
-const loanSources = <(String, Object?)>[
-  ('Relative', 'relative'),
-  ('Friend', 'friend'),
-  ('Gold loan', 'gold'),
-  ('Bank', 'bank'),
-  ('Financier', 'finance'),
-  ('Other', 'other'),
+List<(String, Object?)> get loanSources => <(String, Object?)>[
+  ('Relative'.tr, 'relative'),
+  ('Friend'.tr, 'friend'),
+  ('Gold loan'.tr, 'gold'),
+  ('Bank'.tr, 'bank'),
+  ('Financier'.tr, 'finance'),
+  ('Other'.tr, 'other'),
 ];
-const _interestKinds = <(String, Object?)>[('No interest', 'none'), ('Simple interest', 'simple'), ('Compound interest', 'compound')];
-const _basis = <(String, Object?)>[('Rupees per 100 a month', 'per_100_month'), ('Percent a year', 'percent_year')];
-const _compound = <(String, Object?)>[('Every month', 1), ('Every 3 months', 3), ('Every 6 months', 6), ('Every year', 12)];
-const payMethods = <(String, Object?)>[('Cash', 'cash'), ('UPI', 'upi'), ('Bank', 'bank'), ('Cheque', 'cheque')];
+List<(String, Object?)> get _interestKinds => <(String, Object?)>[('No interest'.tr, 'none'), ('Simple interest'.tr, 'simple'), ('Compound interest'.tr, 'compound')];
+List<(String, Object?)> get _basis => <(String, Object?)>[('Rupees per 100 a month'.tr, 'per_100_month'), ('Percent a year'.tr, 'percent_year')];
+List<(String, Object?)> get _compound => <(String, Object?)>[('Every month'.tr, 1), ('Every 3 months'.tr, 3), ('Every 6 months'.tr, 6), ('Every year'.tr, 12)];
+List<(String, Object?)> get payMethods => <(String, Object?)>[('Cash'.tr, 'cash'), ('UPI'.tr, 'upi'), ('Bank'.tr, 'bank'), ('Cheque'.tr, 'cheque')];
 
 const _write = 'finance:ledger:write'; // whoever reads the ledger reads loans; only this records them
 
@@ -29,26 +30,26 @@ String choiceLabel(List<(String, Object?)> choices, Object? value) =>
 
 /// The rate the way people say it.
 String rateWords(Map loan) {
-  if ((loan['interest_type'] ?? 'none') == 'none') return 'No interest';
+  if ((loan['interest_type'] ?? 'none') == 'none') return 'No interest'.tr;
   final rate = qtyText(loan['rate']);
-  final words = loan['rate_basis'] == 'per_100_month' ? '₹$rate per 100 a month' : '$rate% a year';
-  return loan['interest_type'] == 'compound' ? '$words, compound' : words;
+  final words = loan['rate_basis'] == 'per_100_month' ? '₹{0} per 100 a month'.trf([rate]) : '{0}% a year'.trf([rate]);
+  return loan['interest_type'] == 'compound' ? '{0}, compound'.trf([words]) : words;
 }
 
-String interestText(Object? value) => numOf(value) < 0 ? '${rupees(-numOf(value))} paid ahead' : rupees(value);
+String interestText(Object? value) => numOf(value) < 0 ? '{0} paid ahead'.trf([rupees(-numOf(value))]) : rupees(value);
 
 /// What is wrong with the loan form, or null.
 String? loanProblem(Map<String, Object?> v, [DateTime? now]) {
-  if ('${v['lender_name'] ?? ''}'.trim().length < 2) return 'Enter who the money is from.';
-  if (numOf(v['amount']) <= 0) return 'Enter the amount.';
-  if ('${v['taken_on']}'.compareTo(isoDate(now ?? DateTime.now())) > 0) return 'It cannot be taken on a day still to come.';
+  if ('${v['lender_name'] ?? ''}'.trim().length < 2) return 'Enter who the money is from.'.tr;
+  if (numOf(v['amount']) <= 0) return 'Enter the amount.'.tr;
+  if ('${v['taken_on']}'.compareTo(isoDate(now ?? DateTime.now())) > 0) return 'It cannot be taken on a day still to come.'.tr;
   final months = numOf(v['months']);
-  if (months != months.round() || months < 0 || months > 600) return 'Months: a whole number up to 600, or empty.';
+  if (months != months.round() || months < 0 || months > 600) return 'Months: a whole number up to 600, or empty.'.tr;
   if (v['interest_type'] == 'none') return null;
   final rate = numOf(v['rate']);
-  if (rate <= 0) return 'Enter the rate.';
-  if (v['rate_basis'] == 'per_100_month' && rate > 100) return 'Rupees per 100 a month cannot be above 100.';
-  if (rate > 1200) return 'That rate is too high to be right.';
+  if (rate <= 0) return 'Enter the rate.'.tr;
+  if (v['rate_basis'] == 'per_100_month' && rate > 100) return 'Rupees per 100 a month cannot be above 100.'.tr;
+  if (rate > 1200) return 'That rate is too high to be right.'.tr;
   return null;
 }
 
@@ -80,17 +81,17 @@ Map<String, Object?> loanBody(Map<String, Object?> v) {
   };
 }
 
-String quoteWords(Map q) => 'By ${showDate(q['due_on'])}: interest ${rupees(q['interest'])}, '
-    '${rupees(q['total'])} to pay back (${rupees(q['interest_a_month'])} in the first month).';
+String quoteWords(Map q) => 'By {0}: interest {1}, '
+    '{2} to pay back ({3} in the first month).'.trf([showDate(q['due_on']), rupees(q['interest']), rupees(q['total']), rupees(q['interest_a_month'])]);
 
 String? repayProblem(Map<String, Object?> v, Map loan, [DateTime? now]) {
   final principal = numOf(v['principal']), interest = numOf(v['interest']);
-  if (principal < 0 || interest < 0) return 'Amounts cannot be negative.';
-  if (principal == 0 && interest == 0) return 'Enter what was paid back.';
-  if (principal > numOf(loan['owed']) + 0.004) return 'Only ${rupees(loan['owed'])} of the principal is still owed.';
+  if (principal < 0 || interest < 0) return 'Amounts cannot be negative.'.tr;
+  if (principal == 0 && interest == 0) return 'Enter what was paid back.'.tr;
+  if (principal > numOf(loan['owed']) + 0.004) return 'Only {0} of the principal is still owed.'.trf([rupees(loan['owed'])]);
   final day = '${v['paid_on']}';
   if (day.compareTo('${loan['taken_on']}') < 0 || day.compareTo(isoDate(now ?? DateTime.now())) > 0) {
-    return 'Paid on: a day from ${showDate(loan['taken_on'])} to today.';
+    return 'Paid on: a day from {0} to today.'.trf([showDate(loan['taken_on'])]);
   }
   return null;
 }
@@ -98,36 +99,36 @@ String? repayProblem(Map<String, Object?> v, Map loan, [DateTime? now]) {
 List<F> _loanFields(Map<String, Object?> v) {
   bool withInterest(Map<String, Object?> now) => now['interest_type'] != 'none';
   return [
-    F('lender_name', 'From', initial: v['lender_name'], required: true, hint: 'Who the money is from'),
-    F('source', 'Kind', kind: K.choice, choices: loanSources, initial: v['source'] ?? 'relative'),
-    F('taken_on', 'Taken on', kind: K.date, initial: v['taken_on']),
-    F('amount', 'Amount', kind: K.money, initial: v['amount'], required: true),
-    F('method', 'Received by', kind: K.choice, choices: payMethods, initial: v['method'] ?? 'cash'),
-    F('interest_type', 'Interest', kind: K.choice, choices: _interestKinds, initial: v['interest_type'] ?? 'none'),
-    F('rate', 'Rate', kind: K.number, initial: v['rate'] == null || numOf(v['rate']) == 0 ? null : qtyText(v['rate']), when: withInterest),
-    F('rate_basis', 'Rate is', kind: K.choice, choices: _basis, initial: v['rate_basis'] ?? 'per_100_month', when: withInterest),
-    F('compound_every', 'Added to the loan',
+    F('lender_name', 'From'.tr, initial: v['lender_name'], required: true, hint: 'Who the money is from'.tr),
+    F('source', 'Kind'.tr, kind: K.choice, choices: loanSources, initial: v['source'] ?? 'relative'),
+    F('taken_on', 'Taken on'.tr, kind: K.date, initial: v['taken_on']),
+    F('amount', 'Amount'.tr, kind: K.money, initial: v['amount'], required: true),
+    F('method', 'Received by'.tr, kind: K.choice, choices: payMethods, initial: v['method'] ?? 'cash'),
+    F('interest_type', 'Interest'.tr, kind: K.choice, choices: _interestKinds, initial: v['interest_type'] ?? 'none'),
+    F('rate', 'Rate'.tr, kind: K.number, initial: v['rate'] == null || numOf(v['rate']) == 0 ? null : qtyText(v['rate']), when: withInterest),
+    F('rate_basis', 'Rate is'.tr, kind: K.choice, choices: _basis, initial: v['rate_basis'] ?? 'per_100_month', when: withInterest),
+    F('compound_every', 'Added to the loan'.tr,
         kind: K.choice, choices: _compound, initial: v['compound_every'] ?? 12, when: (now) => now['interest_type'] == 'compound'),
-    F('months', 'Held for (months)', kind: K.number, initial: v['months'], hint: 'Empty if not decided'),
-    F('gold_grams', 'Gold pledged (grams)',
+    F('months', 'Held for (months)'.tr, kind: K.number, initial: v['months'], hint: 'Empty if not decided'.tr),
+    F('gold_grams', 'Gold pledged (grams)'.tr,
         kind: K.number,
         initial: v['gold_grams'] == null ? null : qtyText(v['gold_grams']),
         when: (now) => now['source'] == 'gold'),
-    F('reference', 'Receipt number', initial: v['reference'], hint: 'Pledge receipt or loan number'),
-    F('note', 'Note', initial: v['note'], hint: 'What the money is for'),
+    F('reference', 'Receipt number'.tr, initial: v['reference'], hint: 'Pledge receipt or loan number'.tr),
+    F('note', 'Note'.tr, initial: v['note'], hint: 'What the money is for'.tr),
   ];
 }
 
 /// Add a loan, or correct [loan]. With a term given, what it will cost is shown before saving.
 Future<bool> _loanForm(BuildContext c, [Map? loan]) => formUntilSaved(
       c,
-      loan == null ? 'Money borrowed' : 'Correct the loan',
+      loan == null ? 'Money borrowed'.tr : 'Correct the loan'.tr,
       loan == null ? {} : Map<String, Object?>.from(loan),
       _loanFields,
       (api, v) async {
         if (numOf(v['months']) > 0) {
           final q = await api.postJson('/finance/loans/quote', loanTerms(v)) as Map;
-          if (!c.mounted || !await confirm(c, 'Save this loan?', quoteWords(q), ok: 'Save')) return false;
+          if (!c.mounted || !await confirm(c, 'Save this loan?'.tr, quoteWords(q), ok: 'Save'.tr)) return false;
         }
         if (loan == null) {
           await api.postJson('/finance/loans', loanBody(v));
@@ -146,14 +147,14 @@ Future<bool> _repay(BuildContext c, Map loan) async {
   var offered = due > 0 ? due : 0;
   return formUntilSaved(
     c,
-    'Pay back',
+    'Pay back'.tr,
     {'paid_on': asOf, 'interest': offered, 'method': 'cash'},
     (v) => [
-      F('paid_on', 'Paid on', kind: K.date, initial: v['paid_on']),
-      F('principal', 'Principal paid', kind: K.money, initial: v['principal']),
-      F('interest', 'Interest paid (due ${interestText(due)})', kind: K.money, initial: v['interest']),
-      F('method', 'Paid by', kind: K.choice, choices: payMethods, initial: v['method']),
-      F('note', 'Note', initial: v['note']),
+      F('paid_on', 'Paid on'.tr, kind: K.date, initial: v['paid_on']),
+      F('principal', 'Principal paid'.tr, kind: K.money, initial: v['principal']),
+      F('interest', 'Interest paid (due {0})'.trf([interestText(due)]), kind: K.money, initial: v['interest']),
+      F('method', 'Paid by'.tr, kind: K.choice, choices: payMethods, initial: v['method']),
+      F('note', 'Note'.tr, initial: v['note']),
     ],
     (api, v) async {
       if (v['paid_on'] != asOf) {
@@ -164,7 +165,7 @@ Future<bool> _repay(BuildContext c, Map loan) async {
         due = numOf(row['interest_due']);
         offered = due > 0 ? due : 0;
         if (untouched) v['interest'] = offered;
-        if (c.mounted) snack(c, 'Interest due on ${showDate(asOf)}: ${interestText(due)}. Check and save.');
+        if (c.mounted) snack(c, 'Interest due on {0}: {1}. Check and save.'.trf([showDate(asOf), interestText(due)]));
         return false;
       }
       await api.postJson('/finance/loans/${loan['id']}/repayments', {
@@ -176,7 +177,7 @@ Future<bool> _repay(BuildContext c, Map loan) async {
       });
       return true;
     },
-    about: '${loan['lender_name']}: ${rupees(loan['owed'])} of the principal still owed. ${rateWords(loan)}.',
+    about: '{0}: {1} of the principal still owed. {2}.'.trf([loan['lender_name'], rupees(loan['owed']), rateWords(loan)]),
     check: (v) => repayProblem(v, loan),
   );
 }
@@ -199,10 +200,10 @@ class _LoansScreenState extends State<LoansScreen> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Loans',
-        subtitle: 'Money borrowed and what it costs',
+        title: 'Loans'.tr,
+        subtitle: 'Money borrowed and what it costs'.tr,
         fab: AppScope.of(context).session.can(_write)
-            ? addFab('Add loan', () async {
+            ? addFab('Add loan'.tr, () async {
                 if (await _loanForm(context)) _reload();
               })
             : null,
@@ -212,15 +213,15 @@ class _LoansScreenState extends State<LoansScreen> {
           builder: (c, loans, _) {
             num sum(String key) => loans.fold<num>(0, (a, x) => a + numOf(x[key]));
             return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 96), children: [
-              hint('As of today. Tap a loan to pay it back or see its payments.'),
+              hint('As of today. Tap a loan to pay it back or see its payments.'.tr),
               gap(),
               if (loans.isEmpty)
-                const Text('No loans recorded.', style: TextStyle(color: textMuted))
+                Text('No loans recorded.'.tr, style: TextStyle(color: textMuted))
               else
                 metricGrid([
-                  Metric('Principal owed', rupees(sum('owed'))),
-                  Metric('With interest', rupees(sum('total_due'))),
-                  Metric('Interest a month now', rupees(sum('interest_a_month'))),
+                  Metric('Principal owed'.tr, rupees(sum('owed'))),
+                  Metric('With interest'.tr, rupees(sum('total_due'))),
+                  Metric('Interest a month now'.tr, rupees(sum('interest_a_month'))),
                 ]),
               gap(),
               for (final x in loans.cast<Map>())
@@ -228,8 +229,8 @@ class _LoansScreenState extends State<LoansScreen> {
                   title: '${x['lender_name']}',
                   lines: [
                     '${choiceLabel(loanSources, x['source'])} · ${rateWords(x)}',
-                    'Taken ${showDate(x['taken_on'])}${x['due_on'] == null ? '' : ' · pay by ${showDate(x['due_on'])}'}',
-                    'Principal ${rupees(x['owed'])} · interest ${interestText(x['interest_due'])}',
+                    'Taken {0}{1}'.trf([showDate(x['taken_on']), x['due_on'] == null ? '' : ' · pay by {0}'.trf([showDate(x['due_on'])])]),
+                    'Principal {0} · interest {1}'.trf([rupees(x['owed']), interestText(x['interest_due'])]),
                   ],
                   trailing: Text(rupees(x['total_due']), style: const TextStyle(fontWeight: FontWeight.w600)),
                   onTap: () async {
@@ -261,21 +262,21 @@ class _LoanPageState extends State<LoanPage> {
 
   Future<void> _delete(Map loan) async {
     if ((loan['repayments'] as List? ?? const []).isNotEmpty) {
-      return snack(context, 'This loan has payments. Undo them first.');
+      return snack(context, 'This loan has payments. Undo them first.'.tr);
     }
-    final why = await askWhy(context, 'Delete loan', 'Why delete the loan of ${rupees(loan['amount'])} from ${loan['lender_name']}?');
+    final why = await askWhy(context, 'Delete loan'.tr, 'Why delete the loan of {0} from {1}?'.trf([rupees(loan['amount']), loan['lender_name']]));
     if (why == null || !mounted) return;
     final api = AppScope.of(context).session.api;
-    if (await guard(context, () => api.postJson('/finance/loans/${loan['id']}/void', {'reason': why}), done: 'Deleted') && mounted) {
+    if (await guard(context, () => api.postJson('/finance/loans/${loan['id']}/void', {'reason': why}), done: 'Deleted'.tr) && mounted) {
       Navigator.pop(context);
     }
   }
 
   Future<void> _undoPayment(Map p) async {
-    final why = await askWhy(context, 'Undo payment', 'Why undo the payment of ${showDate(p['paid_on'])}?');
+    final why = await askWhy(context, 'Undo payment'.tr, 'Why undo the payment of {0}?'.trf([showDate(p['paid_on'])]));
     if (why == null || !mounted) return;
     final api = AppScope.of(context).session.api;
-    await guard(context, () => api.postJson('/finance/loans/repayments/${p['id']}/void', {'reason': why}), done: 'Undone');
+    await guard(context, () => api.postJson('/finance/loans/repayments/${p['id']}/void', {'reason': why}), done: 'Undone'.tr);
     _reload();
   }
 
@@ -283,27 +284,27 @@ class _LoanPageState extends State<LoanPage> {
   Widget build(BuildContext context) {
     final mayWrite = AppScope.of(context).session.can(_write);
     return Screen(
-      title: 'Loan',
+      title: 'Loan'.tr,
       body: Loader<Map>(
         key: ValueKey(_round),
         load: (api) async => (await _loans(api)).cast<Map>().firstWhere((x) => x['id'] == widget.id,
-            orElse: () => throw ApiException(404, 'This loan is no longer there.')),
+            orElse: () => throw ApiException(404, 'This loan is no longer there.'.tr)),
         builder: (c, loan, _) {
           final paid = (loan['repayments'] as List? ?? const []).cast<Map>();
           return ListView(padding: const EdgeInsets.all(16), children: [
             Text('${loan['lender_name']}', style: serif(24)),
             gap(),
-            kv('Borrowed', '${rupees(loan['amount'])} on ${showDate(loan['taken_on'])}'),
-            kv('Interest', rateWords(loan)),
-            kv('Principal owed today', rupees(loan['owed'])),
-            kv('Interest due today', interestText(loan['interest_due'])),
-            kv('Total due', rupees(loan['total_due'])),
+            kv('Borrowed'.tr, '{0} on {1}'.trf([rupees(loan['amount']), showDate(loan['taken_on'])])),
+            kv('Interest'.tr, rateWords(loan)),
+            kv('Principal owed today'.tr, rupees(loan['owed'])),
+            kv('Interest due today'.tr, interestText(loan['interest_due'])),
+            kv('Total due'.tr, rupees(loan['total_due'])),
             if (loan['due_on'] != null) ...[
-              kv('Due', showDate(loan['due_on'])),
-              kv('Interest if held to then', rupees(loan['interest_for_term'])),
+              kv('Due'.tr, showDate(loan['due_on'])),
+              kv('Interest if held to then'.tr, rupees(loan['interest_for_term'])),
             ],
-            if (loan['gold_grams'] != null) kv('Gold pledged', '${qtyText(loan['gold_grams'])} g'),
-            if (loan['reference'] != null) kv('Receipt', '${loan['reference']}'),
+            if (loan['gold_grams'] != null) kv('Gold pledged'.tr, '${qtyText(loan['gold_grams'])} g'),
+            if (loan['reference'] != null) kv('Receipt'.tr, '${loan['reference']}'),
             if (loan['note'] != null) ...[gap(), hint('${loan['note']}')],
             if (mayWrite) ...[
               gap(14),
@@ -312,7 +313,7 @@ class _LoanPageState extends State<LoanPage> {
                   onPressed: () async {
                     if (await _repay(c, loan)) _reload();
                   },
-                  child: const Text('Pay back'),
+                  child: Text('Pay back'.tr),
                 ),
               gap(),
               Row(children: [
@@ -321,22 +322,22 @@ class _LoanPageState extends State<LoanPage> {
                     onPressed: () async {
                       if (await _loanForm(c, loan)) _reload();
                     },
-                    child: const Text('Edit'),
+                    child: Text('Edit'.tr),
                   ),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: OutlinedButton(onPressed: () => _delete(loan), child: const Text('Delete'))),
+                Expanded(child: OutlinedButton(onPressed: () => _delete(loan), child: Text('Delete'.tr))),
               ]),
             ],
-            heading('Payments'),
-            if (paid.isEmpty) hint('Nothing paid back yet.'),
+            heading('Payments'.tr),
+            if (paid.isEmpty) hint('Nothing paid back yet.'.tr),
             for (final p in paid)
               RowCard(
                 title: showDate(p['paid_on']),
                 lines: [
-                  'Principal ${rupees(p['principal'])} · interest ${rupees(p['interest'])}',
+                  'Principal {0} · interest {1}'.trf([rupees(p['principal']), rupees(p['interest'])]),
                   '${choiceLabel(payMethods, p['method'])}${p['note'] == null ? '' : ' · ${p['note']}'}',
-                  if (mayWrite) 'Tap to undo',
+                  if (mayWrite) 'Tap to undo'.tr,
                 ],
                 onTap: mayWrite ? () => _undoPayment(p) : null,
               ),

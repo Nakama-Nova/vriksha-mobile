@@ -10,21 +10,22 @@ import '../whatsapp.dart';
 import 'expenses_screen.dart' show methodWord;
 import 'history_screen.dart' show isCancelled, payColour, payWord, refundEstimate;
 import 'places_screen.dart' show qtyText;
+import '../lang.dart';
 
 /// How a bill can be paid (the server accepts only these), and how a refund can be made.
-const billMethods = <(String, Object?)>[
-  ('Cash', 'cash'), ('UPI', 'upi'), ('Card', 'card'), ('Bank transfer', 'bank'), ('Cheque', 'cheque'),
+List<(String, Object?)> get billMethods => <(String, Object?)>[
+  ('Cash'.tr, 'cash'), ('UPI'.tr, 'upi'), ('Card'.tr, 'card'), ('Bank transfer'.tr, 'bank'), ('Cheque'.tr, 'cheque'),
 ];
-const refundMethods = <(String, Object?)>[...billMethods, ('Store credit', 'store_credit')];
+List<(String, Object?)> get refundMethods => <(String, Object?)>[...billMethods, ('Store credit'.tr, 'store_credit')];
 
 /// What deleting a bill does, in the desktop's words.
 String deleteNote(Map sale) =>
-    'Amount ${rupees(sale['total_amount'])}.\n\n'
+    'Amount {0}.\n\n'
     '• Every piece on it goes back to the shelf, in the place it was sold from.\n'
     '• The bill stays in Bill History, marked Cancelled, with your reason.\n'
     '• Sales, profit and the books stop counting it.\n'
     '• A bill made from an order lets that order be billed again.\n\n'
-    'This cannot be undone. To change what was sold, delete this bill and make a new one.';
+    'This cannot be undone. To change what was sold, delete this bill and make a new one.'.trf([rupees(sale['total_amount'])]);
 
 /// How many of a bill line can still come back.
 int leftToReturn(Map item, Map? returned) =>
@@ -62,11 +63,11 @@ class _BillPageState extends State<BillPage> {
 
   Future<void> _addPayment(Map sale) async {
     final due = numOf(sale['balance_due']).toDouble();
-    final v = await showForm(context, 'Payment for ${sale['invoice_number']}', [
-      F('amount', 'Amount received', kind: K.money, required: true, initial: due > 0 ? due : null, hint: 'Still to pay ${rupees(due)}'),
-      F('method', 'How paid', kind: K.choice, choices: billMethods, initial: 'cash'),
-      F('reference', 'Reference', hint: 'UPI or cheque number (optional)'),
-    ], ok: 'Add payment');
+    final v = await showForm(context, 'Payment for {0}'.trf([sale['invoice_number']]), [
+      F('amount', 'Amount received'.tr, kind: K.money, required: true, initial: due > 0 ? due : null, hint: 'Still to pay {0}'.trf([rupees(due)])),
+      F('method', 'How paid'.tr, kind: K.choice, choices: billMethods, initial: 'cash'),
+      F('reference', 'Reference'.tr, hint: 'UPI or cheque number (optional)'.tr),
+    ], ok: 'Add payment'.tr);
     if (v == null || !mounted) return;
     await _change(
         () async => await _s.api.postJson('/sales/$_id/payments', {
@@ -74,46 +75,46 @@ class _BillPageState extends State<BillPage> {
               'method': v['method'],
               'reference': v['reference'],
             }),
-        'Payment added');
+        'Payment added'.tr);
   }
 
   Future<void> _voidPayment(Map payment) async {
     final v = await showForm(
-        context, 'Take payment off', [F('reason', 'Why? (kept on record)', required: true)],
-        ok: 'Take it off');
+        context, 'Take payment off'.tr, [F('reason', 'Why? (kept on record)'.tr, required: true)],
+        ok: 'Take it off'.tr);
     if (v == null || !mounted) return;
     await _change(
         () async => await _s.api.postJson('/sales/$_id/payments/${payment['id']}/void', {'reason': '${v['reason']}'}),
-        'Payment taken off');
+        'Payment taken off'.tr);
   }
 
   Future<void> _return(Map sale, List items) async {
     final body = await pushScoped<Map<String, Object?>>(context, ReturnPage(sale: sale, items: items));
     if (body == null || !mounted) return;
     Map? note;
-    if (!await _change(() async => note = await _s.api.postJson('/sales/$_id/returns', body) as Map?, 'Credit note made')) {
+    if (!await _change(() async => note = await _s.api.postJson('/sales/$_id/returns', body) as Map?, 'Credit note made'.tr)) {
       return;
     }
     final number = note?['credit_note_number'];
     if (!mounted) return;
     snack(
         context,
-        'Credit note $number for ${rupees(note?['refund_amount'])} was made.'
-        '${note?['restocked'] == true ? ' The goods are back in stock.' : ''}');
+        'Credit note {0} for {1} was made.'
+        '{2}'.trf([number, rupees(note?['refund_amount']), note?['restocked'] == true ? ' The goods are back in stock.'.tr : '']));
     if (number != null && mounted && _s.can('sales:credit_note:read')) await openPdf(context, '/returns/$number/pdf', '$number');
   }
 
   Future<void> _delete(Map sale) async {
-    if (!await confirm(context, 'Delete bill ${sale['invoice_number']}?', deleteNote(sale), ok: 'Go on')) return;
+    if (!await confirm(context, 'Delete bill {0}?'.trf([sale['invoice_number']]), deleteNote(sale), ok: 'Go on'.tr)) return;
     if (!mounted) return;
-    final v = await showForm(context, 'Delete bill',
-        [const F('reason', 'Reason', required: true, hint: 'Why? e.g. wrong item, billed twice')],
-        ok: 'Delete bill');
+    final v = await showForm(context, 'Delete bill'.tr,
+        [F('reason', 'Reason'.tr, required: true, hint: 'Why? e.g. wrong item, billed twice'.tr)],
+        ok: 'Delete bill'.tr);
     if (v == null || !mounted) return;
     final reason = '${v['reason']}'.trim();
-    if (reason.length < 3) return snack(context, 'Please say why, in a few words, so the history makes sense.');
+    if (reason.length < 3) return snack(context, 'Please say why, in a few words, so the history makes sense.'.tr);
     await _change(() async => await _s.api.deleteJson('/sales/$_id', {'reason': reason}),
-        'Bill ${sale['invoice_number']} was deleted. Its stock is back on the shelf.');
+        'Bill {0} was deleted. Its stock is back on the shelf.'.trf([sale['invoice_number']]));
   }
 
   Widget _pill(String text, Color c) => Container(
@@ -124,7 +125,7 @@ class _BillPageState extends State<BillPage> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Bill ${widget.sale['invoice_number'] ?? ''}',
+        title: 'Bill {0}'.trf([widget.sale['invoice_number'] ?? '']),
         body: Loader<(Map, List, List)>(
           key: ValueKey(_gen),
           load: _load,
@@ -148,32 +149,32 @@ class _BillPageState extends State<BillPage> {
                 if (sale['payment_method'] != null) _pill(methodWord(sale['payment_method']), textMuted),
               ]),
               gap(4),
-              kv('Date', showDate(sale['created_at'])),
-              if (cancelled) hint('This bill was deleted (cancelled).'),
-              heading('What was sold'),
-              if (items.isEmpty) hint('No items found for this bill.'),
+              kv('Date'.tr, showDate(sale['created_at'])),
+              if (cancelled) hint('This bill was deleted (cancelled).'.tr),
+              heading('What was sold'.tr),
+              if (items.isEmpty) hint('No items found for this bill.'.tr),
               for (final i in items.cast<Map>())
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text('${i['item_name'] ?? 'Item'}'),
+                  title: Text('${i['item_name'] ?? 'Item'.tr}'),
                   subtitle: Text(
                       '${qtyText(i['quantity'])} × ${rupees(i['price_at_sale'])}'
-                      '${_lineGst(i) > 0 ? '  + GST ${qtyText(i['gst_percent'])}% ${rupees(_lineGst(i))}' : ''}'),
+                      '${_lineGst(i) > 0 ? '  + GST {0}% {1}'.trf([qtyText(i['gst_percent']), rupees(_lineGst(i))]) : ''}'),
                   trailing: Text(rupees(i['total_price']), style: const TextStyle(fontWeight: FontWeight.w600)),
                 ),
               const Divider(),
-              kv(tax > 0 ? 'Subtotal (before GST)' : 'Subtotal', rupees(before)),
+              kv(tax > 0 ? 'Subtotal (before GST)'.tr : 'Subtotal'.tr, rupees(before)),
               if (tax > 0)
                 kv(
-                    'GST',
+                    'GST'.tr,
                     items.cast<Map>().any((i) => numOf(i['igst_amount']) > 0)
-                        ? '${rupees(tax)}  (IGST)'
-                        : '${rupees(tax)}  (CGST ${rupees(tax / 2)} + SGST ${rupees(tax / 2)})'),
-              if (discount > 0) kv('Discount', '-${rupees(discount)}'),
-              kv('Total', rupees(sale['total_amount'])),
-              if (sale['amount_paid'] != null) kv('Paid', '${rupees(sale['amount_paid'])}  ·  still to pay ${rupees(due)}'),
-              if (numOf(sale['returned_total']) > 0) kv('Returned', '-${rupees(sale['returned_total'])}'),
-              if (payments.isNotEmpty) heading('Payments'),
+                        ? '{0}  (IGST)'.trf([rupees(tax)])
+                        : '{0}  (CGST {1} + SGST {2})'.trf([rupees(tax), rupees(tax / 2), rupees(tax / 2)])),
+              if (discount > 0) kv('Discount'.tr, '-${rupees(discount)}'),
+              kv('Total'.tr, rupees(sale['total_amount'])),
+              if (sale['amount_paid'] != null) kv('Paid'.tr, '{0}  ·  still to pay {1}'.trf([rupees(sale['amount_paid']), rupees(due)])),
+              if (numOf(sale['returned_total']) > 0) kv('Returned'.tr, '-${rupees(sale['returned_total'])}'),
+              if (payments.isNotEmpty) heading('Payments'.tr),
               for (final p in payments)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -182,13 +183,13 @@ class _BillPageState extends State<BillPage> {
                   subtitle: Text([
                     showDate(p['paid_on'] ?? p['created_at']),
                     if ('${p['reference'] ?? ''}'.isNotEmpty) '${p['reference']}',
-                    if (p['voided_at'] != null) 'Taken off: ${p['void_reason'] ?? ''}',
+                    if (p['voided_at'] != null) 'Taken off: {0}'.trf([p['void_reason'] ?? '']),
                   ].join('  ·  ')),
                   trailing: p['voided_at'] == null && !cancelled && s.can('sales:payment:void')
-                      ? TextButton(onPressed: () => _voidPayment(p), child: const Text('Take off'))
+                      ? TextButton(onPressed: () => _voidPayment(p), child: Text('Take off'.tr))
                       : null,
                 ),
-              if (returns.isNotEmpty) heading('Credit notes'),
+              if (returns.isNotEmpty) heading('Credit notes'.tr),
               for (final r in returns.cast<Map>())
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -202,20 +203,20 @@ class _BillPageState extends State<BillPage> {
                 if (s.can('sales:invoice:read') && sale['invoice_number'] != null)
                   OutlinedButton(
                       onPressed: () => openPdf(context, '/invoices/${sale['invoice_number']}/pdf', '${sale['invoice_number']}'),
-                      child: const Text('Open the bill PDF')),
+                      child: Text('Open the bill PDF'.tr)),
                 if (!cancelled)
                   OutlinedButton(
                       onPressed: () => sendBillOnWhatsApp(context, s.api, sale, items: items),
-                      child: const Text('Send on WhatsApp')),
+                      child: Text('Send on WhatsApp'.tr)),
                 if (!cancelled && due > 0 && s.can('sales:payment:add'))
-                  FilledButton(onPressed: () => _addPayment(sale), child: const Text('Add payment')),
+                  FilledButton(onPressed: () => _addPayment(sale), child: Text('Add payment'.tr)),
                 if (canReturn && s.can('sales:sale:return'))
-                  OutlinedButton(onPressed: () => _return(sale, items), child: const Text('Return goods')),
+                  OutlinedButton(onPressed: () => _return(sale, items), child: Text('Return goods'.tr)),
                 if (!cancelled && s.can('sales:sale:delete'))
                   OutlinedButton(
                       onPressed: () => _delete(sale),
                       style: OutlinedButton.styleFrom(foregroundColor: badRed),
-                      child: const Text('Delete bill')),
+                      child: Text('Delete bill'.tr)),
               ]),
               gap(24),
             ]);
@@ -258,8 +259,8 @@ class _ReturnPageState extends State<ReturnPage> {
   }
 
   void _submit() {
-    if (_count == 0) return setState(() => _problem = 'Choose what came back.');
-    if (_reason.text.trim().isEmpty) return setState(() => _problem = 'Say why it is coming back.');
+    if (_count == 0) return setState(() => _problem = 'Choose what came back.'.tr);
+    if (_reason.text.trim().isEmpty) return setState(() => _problem = 'Say why it is coming back.'.tr);
     Navigator.pop(context, <String, Object?>{
       'items': [
         for (var i = 0; i < widget.items.length; i++)
@@ -273,32 +274,32 @@ class _ReturnPageState extends State<ReturnPage> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Return: ${widget.sale['invoice_number'] ?? ''}',
+        title: 'Return: {0}'.trf([widget.sale['invoice_number'] ?? '']),
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          heading('How many of each came back?'),
+          heading('How many of each came back?'.tr),
           for (var i = 0; i < widget.items.length; i++) _line(i),
           gap(10),
-          DropdownButtonFormField<String>(
+          DropdownButtonFormField<String>(isExpanded: true, 
             initialValue: _method,
-            decoration: const InputDecoration(labelText: 'Refund by'),
+            decoration: InputDecoration(labelText: 'Refund by'.tr),
             items: [for (final (label, value) in refundMethods) DropdownMenuItem(value: value as String, child: Text(label))],
             onChanged: (v) => setState(() => _method = v ?? 'cash'),
           ),
           gap(10),
           TextField(
             controller: _reason,
-            decoration: const InputDecoration(labelText: 'Why is it coming back? (required)'),
+            decoration: InputDecoration(labelText: 'Why is it coming back? (required)'.tr),
           ),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: _restock,
             onChanged: (v) => setState(() => _restock = v ?? true),
-            title: const Text('Put the goods back in stock (untick if damaged)'),
+            title: Text('Put the goods back in stock (untick if damaged)'.tr),
           ),
-          if (_count > 0) Text('About ${rupees(_refund)} back to the customer', style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (_count > 0) Text('About {0} back to the customer'.trf([rupees(_refund)]), style: const TextStyle(fontWeight: FontWeight.w600)),
           if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, style: const TextStyle(color: badRed))),
           gap(14),
-          FilledButton(onPressed: _count > 0 ? _submit : null, child: const Text('Make credit note')),
+          FilledButton(onPressed: _count > 0 ? _submit : null, child: Text('Make credit note'.tr)),
           gap(24),
         ]),
       );
@@ -309,8 +310,8 @@ class _ReturnPageState extends State<ReturnPage> {
     final done = numOf(_returned?['${it['id']}']).toInt();
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      title: Text('${it['item_name'] ?? 'Item'}'),
-      subtitle: Text('Sold ${qtyText(it['quantity'])}${done > 0 ? '  ·  already returned $done' : ''}'),
+      title: Text('${it['item_name'] ?? 'Item'.tr}'),
+      subtitle: Text('Sold {0}{1}'.trf([qtyText(it['quantity']), done > 0 ? '  ·  already returned {0}'.trf([done]) : ''])),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         IconButton(
           onPressed: _back[i] > 0 ? () => setState(() => _back[i]--) : null,

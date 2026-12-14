@@ -6,6 +6,7 @@ import '../config.dart';
 import '../session.dart';
 import '../theme.dart';
 import 'forgot_password_screen.dart';
+import '../lang.dart';
 
 /// The logo, two rounded fields, a pill sign-in button and "Forgot password?".
 class LoginScreen extends StatefulWidget {
@@ -31,7 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _signIn() async {
     if (_user.text.trim().isEmpty || _pass.text.isEmpty) {
       setState(() {
-        _error = 'Enter your username and password';
+        _error = 'Enter your username and password'.tr;
         _passwordSet = false;
       });
       return;
@@ -51,11 +52,11 @@ class _LoginScreenState extends State<LoginScreen> {
       final code = e.message.contains('authenticator app'); // the password was right
       setState(() {
         _needCode = _needCode || code;
-        _error = e.status == 401 && !code ? 'Wrong username or password' : e.message;
+        _error = e.status == 401 && !code ? 'Wrong username or password'.tr : e.message;
       });
     } catch (e) {
       // Signed in, but the phone could not keep the login (e.g. secure storage).
-      setState(() => _error = 'Could not finish signing in: $e');
+      setState(() => _error = 'Could not finish signing in: {0}'.trf([e]));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -68,7 +69,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (done == true && mounted) {
       _pass.clear();
       setState(() {
-        _error = 'Password set. Sign in with your new password.';
+        _error = 'Password set. Sign in with your new password.'.tr;
         _passwordSet = true;
       });
     }
@@ -84,23 +85,23 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Image.asset('assets/brand/logo.png', height: 150, semanticLabel: 'Vriksha Studios'),
                 const SizedBox(height: 10),
-                Text('Staff sign in', style: serif(28)),
+                Text('Staff sign in'.tr, style: serif(28)),
                 const SizedBox(height: 24),
                 TextField(
                   controller: _user,
                   autocorrect: false,
-                  decoration: const InputDecoration(labelText: 'Username', prefixIcon: Icon(Icons.person_outline)),
+                  decoration: InputDecoration(labelText: 'Username'.tr, prefixIcon: Icon(Icons.person_outline)),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _pass,
                   obscureText: !_show,
                   decoration: InputDecoration(
-                    labelText: 'Password',
+                    labelText: 'Password'.tr,
                     prefixIcon: const Icon(Icons.lock_outline),
                     suffixIcon: TextButton(
                       onPressed: () => setState(() => _show = !_show),
-                      child: Text(_show ? 'Hide' : 'Show'),
+                      child: Text(_show ? 'Hide'.tr : 'Show'.tr),
                     ),
                   ),
                   onSubmitted: (_) => _signIn(),
@@ -111,9 +112,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _code,
                     autofocus: true,
                     autocorrect: false,
-                    decoration: const InputDecoration(
-                      labelText: 'Code from authenticator app',
-                      helperText: 'Lost your phone? Type a recovery code.',
+                    decoration: InputDecoration(
+                      labelText: 'Code from authenticator app'.tr,
+                      helperText: 'Lost your phone? Type a recovery code.'.tr,
                       prefixIcon: Icon(Icons.shield_outlined),
                     ),
                     onSubmitted: (_) => _signIn(),
@@ -133,19 +134,24 @@ class _LoginScreenState extends State<LoginScreen> {
                             height: 20,
                             width: 20,
                             child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            Text('Sign in'),
+                        : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Text('Sign in'.tr),
                             SizedBox(width: 8),
                             Icon(Icons.arrow_forward, size: 18),
                           ]),
                   ),
                 ),
                 const SizedBox(height: 4),
-                TextButton(onPressed: _busy ? null : _forgot, child: const Text('Forgot password?')),
+                TextButton(onPressed: _busy ? null : _forgot, child: Text('Forgot password?'.tr)),
+                TextButton.icon(
+                  onPressed: () => showDisplaySettings(context),
+                  icon: const Icon(Icons.translate),
+                  label: Text('Language and text size'.tr, textAlign: TextAlign.center),
+                ),
                 const SizedBox(height: 4),
                 FutureBuilder(
                   future: _info, // no number if the phone cannot say which version it has
-                  builder: (_, info) => Text(info.hasData ? 'Staff desk · v${info.data!.version}' : 'Staff desk',
+                  builder: (_, info) => Text(info.hasData ? 'Staff desk · v{0}'.trf([info.data!.version]) : 'Staff desk'.tr,
                       style: const TextStyle(fontSize: 12, color: textMuted)),
                 ),
               ]),

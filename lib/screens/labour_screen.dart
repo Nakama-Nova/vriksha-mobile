@@ -4,6 +4,7 @@ import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
 import 'places_screen.dart' show placeName, qtyText;
+import '../lang.dart';
 
 const _read = 'labour:casual:read';
 const _mark = 'labour:casual:mark';
@@ -11,9 +12,9 @@ const _write = 'labour:casual:write';
 const _pay = 'labour:casual:pay';
 
 /// What part of a day was worked; "0" takes the mark off (the desktop's PORTIONS).
-const portions = [('—', '0'), ('Half day', '0.5'), ('Full day', '1'), ('Day and a half', '1.5'), ('Double', '2')];
-const _methods = [('Cash', 'cash'), ('UPI', 'upi'), ('Bank', 'bank')];
-const _cycles = <(String, Object?)>[('Paid daily', 'daily'), ('Paid weekly', 'weekly')];
+List<(String, String)> get portions => [('—', '0'), ('Half day'.tr, '0.5'), ('Full day'.tr, '1'), ('Day and a half'.tr, '1.5'), ('Double'.tr, '2')];
+List<(String, String)> get _methods => [('Cash'.tr, 'cash'), ('UPI'.tr, 'upi'), ('Bank'.tr, 'bank')];
+List<(String, Object?)> get _cycles => <(String, Object?)>[('Paid daily'.tr, 'daily'), ('Paid weekly'.tr, 'weekly')];
 
 double dayAmount(Object? portion, Object? rate, Object? extra) {
   final p = numOf(portion).toDouble();
@@ -62,9 +63,9 @@ class DayLine {
 
 /// What is wrong with the worker form, or null (the desktop's WorkerDialog).
 String? workerProblem(Map<String, Object?> v) {
-  if ('${v['name'] ?? ''}'.trim().length < 2) return 'Enter the name.';
-  if (v['place_id'] == null) return 'Add a place first.';
-  return numOf(v['day_rate']) > 0 ? null : 'Enter the rate for a day.';
+  if ('${v['name'] ?? ''}'.trim().length < 2) return 'Enter the name.'.tr;
+  if (v['place_id'] == null) return 'Add a place first.'.tr;
+  return numOf(v['day_rate']) > 0 ? null : 'Enter the rate for a day.'.tr;
 }
 
 class _Data {
@@ -130,10 +131,10 @@ class _LabourScreenState extends State<LabourScreen> {
 
   Future<void> _details(DayLine line) async {
     final v = await showForm(context, '${line.worker['name']}', [
-      F('rate', 'Rate for a day', kind: K.money, initial: line.rate, required: true),
-      F('extra', 'Extra', kind: K.money, initial: numOf(line.extra) == 0 ? null : line.extra),
-      F('note', 'Note', initial: line.note),
-    ], ok: 'Done');
+      F('rate', 'Rate for a day'.tr, kind: K.money, initial: line.rate, required: true),
+      F('extra', 'Extra'.tr, kind: K.money, initial: numOf(line.extra) == 0 ? null : line.extra),
+      F('note', 'Note'.tr, initial: line.note),
+    ], ok: 'Done'.tr);
     if (v == null || !mounted) return;
     setState(() {
       line.rate = '${v['rate']}';
@@ -145,14 +146,14 @@ class _LabourScreenState extends State<LabourScreen> {
   Future<void> _saveDay(_Data d) async {
     final building = d.buildings.any((b) => b['id'] == _building) ? _building : null;
     final bodies = [for (final l in d.lines) if (l.changed) l.body(d.place!, isoDate(_day), building)];
-    if (bodies.isEmpty) return snack(context, 'Nothing has changed');
+    if (bodies.isEmpty) return snack(context, 'Nothing has changed'.tr);
     final api = AppScope.of(context).session.api;
     setState(() => _saving = true);
     await guard(context, () async {
       for (final b in bodies) {
         await api.putJson('/labour/days', b);
       }
-    }, done: 'Saved');
+    }, done: 'Saved'.tr);
     // some rows may have been saved even after a failure: show what the server has
     if (mounted) {
       setState(() {
@@ -171,7 +172,7 @@ class _LabourScreenState extends State<LabourScreen> {
           key: ValueKey('place${d.place}'),
           initialValue: d.place,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Place'),
+          decoration: InputDecoration(labelText: 'Place'.tr),
           items: [for (final p in d.places) DropdownMenuItem(value: '${p['id']}', child: Text('${p['name']}'))],
           onChanged: (v) => setState(() => _place = v),
         ),
@@ -182,9 +183,9 @@ class _LabourScreenState extends State<LabourScreen> {
         DropdownButtonFormField<Object?>(
           initialValue: d.buildings.any((b) => b['id'] == _building) ? _building : null,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Marks saved now count on'),
+          decoration: InputDecoration(labelText: 'Marks saved now count on'.tr),
           items: [
-            const DropdownMenuItem(value: null, child: Text('No demolition building')),
+            DropdownMenuItem(value: null, child: Text('No demolition building'.tr)),
             for (final b in d.buildings)
               DropdownMenuItem(value: b['id'], child: Text('${b['code']}  ${b['name']}', overflow: TextOverflow.ellipsis)),
           ],
@@ -194,8 +195,8 @@ class _LabourScreenState extends State<LabourScreen> {
       gap(12),
       Text(
         d.lines.isEmpty
-            ? 'No workers at this place yet: add them under Workers.'
-            : '${came.length} came, ${rupees(came.fold<double>(0, (a, l) => a + l.amount))} for the day',
+            ? 'No workers at this place yet: add them under Workers.'.tr
+            : '{0} came, {1} for the day'.trf([came.length, rupees(came.fold<double>(0, (a, l) => a + l.amount))]),
         style: const TextStyle(fontWeight: FontWeight.w600),
       ),
       gap(),
@@ -207,10 +208,10 @@ class _LabourScreenState extends State<LabourScreen> {
               if (!l.paid && numOf(l.portion) == 0 && l.worker['is_active'] != false) l.portion = '1';
             }
           }),
-          child: const Text('Everyone full day'),
+          child: Text('Everyone full day'.tr),
         ),
         gap(),
-        FilledButton(onPressed: _saving ? null : () => _saveDay(d), child: const Text('Save the day')),
+        FilledButton(onPressed: _saving ? null : () => _saveDay(d), child: Text('Save the day'.tr)),
       ],
     ];
   }
@@ -224,7 +225,7 @@ class _LabourScreenState extends State<LabourScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-              child: Text('${line.worker['name']}${line.paid ? '  (paid)' : ''}',
+              child: Text('${line.worker['name']}${line.paid ? '  (paid)'.tr : ''}',
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             ),
             Text(line.amount > 0 ? rupees(line.amount) : '', style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -236,16 +237,16 @@ class _LabourScreenState extends State<LabourScreen> {
               items: [
                 for (final p in portions) DropdownMenuItem(value: p.$2, child: Text(p.$1)),
                 // a part of a day entered elsewhere stays selectable
-                if (!known) DropdownMenuItem(value: line.portion, child: Text('${line.portion} day')),
+                if (!known) DropdownMenuItem(value: line.portion, child: Text('{0} day'.trf([line.portion]))),
               ],
               onChanged: open ? (v) => setState(() => line.portion = v ?? '0') : null,
             ),
             const Spacer(),
-            if (open) TextButton(onPressed: () => _details(line), child: const Text('Rate, extra, note')),
+            if (open) TextButton(onPressed: () => _details(line), child: Text('Rate, extra, note'.tr)),
           ]),
           hint([
-            'Rate ${rupees(line.rate)}',
-            if (numOf(line.extra) > 0) 'extra ${rupees(line.extra)}',
+            'Rate {0}'.trf([rupees(line.rate)]),
+            if (numOf(line.extra) > 0) 'extra {0}'.trf([rupees(line.extra)]),
             if (line.note.isNotEmpty) line.note,
           ].join('  ·  ')),
         ]),
@@ -266,18 +267,18 @@ class _LabourScreenState extends State<LabourScreen> {
         'expected': '${due['amount']}', // refused if the amount has moved since
       });
       if (!mounted) return;
-      final till = p is Map && p['from_till'] == true ? ' It was taken out of the open till.' : '';
-      snack(context, '${due['name']} was paid ${rupees(due['amount'])}.$till');
+      final till = p is Map && p['from_till'] == true ? ' It was taken out of the open till.'.tr : '';
+      snack(context, '{0} was paid {1}.{2}'.trf([due['name'], rupees(due['amount']), till]));
     });
     if (mounted) _reload();
   }
 
   Future<void> _undo(Map payment) async {
-    final v = await showForm(context, 'Undo ${rupees(payment['amount'])} to ${payment['name']}',
-        const [F('reason', 'Why? (kept on record)', required: true)], ok: 'Undo');
+    final v = await showForm(context, 'Undo {0} to {1}'.trf([rupees(payment['amount']), payment['name']]),
+        [F('reason', 'Why? (kept on record)'.tr, required: true)], ok: 'Undo'.tr);
     if (v == null || !mounted) return;
     final why = '${v['reason']}'.trim();
-    if (why.length < 3) return snack(context, 'Say why, in a few words.');
+    if (why.length < 3) return snack(context, 'Say why, in a few words.'.tr);
     final api = AppScope.of(context).session.api;
     if (await guard(context, () async => api.postJson('/labour/payments/${payment['id']}/void', {'reason': why}))) {
       if (mounted) _reload();
@@ -287,38 +288,38 @@ class _LabourScreenState extends State<LabourScreen> {
   List<Widget> _toPay(_Data d) {
     final s = AppScope.of(context).session;
     return [
-      if (d.dues.isEmpty) hint('Nothing is owed.'),
+      if (d.dues.isEmpty) hint('Nothing is owed.'.tr),
       for (final x in d.dues)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: RowCard(
             title: '${x['name']}',
             lines: [
-              '${placeName(d.places, x['place_id'])}  ·  ${x['pay_cycle'] == 'weekly' ? 'Weekly' : 'Daily'}',
-              '${qtyText(x['days'])} days, ${showDate(x['from_date'])} to ${showDate(x['upto'])}',
-              x['due_now'] == true ? 'Due now' : 'At week end',
+              '${placeName(d.places, x['place_id'])}  ·  ${x['pay_cycle'] == 'weekly' ? 'Weekly'.tr : 'Daily'.tr}',
+              '{0} days, {1} to {2}'.trf([qtyText(x['days']), showDate(x['from_date']), showDate(x['upto'])]),
+              x['due_now'] == true ? 'Due now'.tr : 'At week end'.tr,
             ],
             trailing: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text(rupees(x['amount']), style: const TextStyle(fontWeight: FontWeight.w700)),
-              if (s.can(_pay, x['place_id'])) const Text('Pay', style: TextStyle(color: brandGold, fontWeight: FontWeight.w600)),
+              if (s.can(_pay, x['place_id'])) Text('Pay'.tr, style: TextStyle(color: brandGold, fontWeight: FontWeight.w600)),
             ]),
             onTap: s.can(_pay, x['place_id'])
-                ? () => actionSheet(context, 'Pay ${x['name']} ${rupees(x['amount'])}', [
-                      for (final m in _methods) ('Paid by ${m.$1}', () => _payDue(x, m.$2)),
+                ? () => actionSheet(context, 'Pay {0} {1}'.trf([x['name'], rupees(x['amount'])]), [
+                      for (final m in _methods) ('Paid by {0}'.trf([m.$1]), () => _payDue(x, m.$2)),
                     ])
                 : null,
           ),
         ),
-      if (d.payments.isNotEmpty) heading('Recent payments'),
+      if (d.payments.isNotEmpty) heading('Recent payments'.tr),
       for (final p in d.payments)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: RowCard(
             title: '${p['name']}',
             lines: [
-              '${showDate(p['paid_on'])}  ·  ${qtyText(p['days'])} days  ·  ${_methods.firstWhere((m) => m.$2 == p['method'], orElse: () => ('${p['method']}', '')).$1}',
-              if (p['voided'] == true) 'Undone',
-              if (p['voided'] != true && s.can(_pay, p['place_id'])) 'Tap to undo',
+              '{0}  ·  {1} days  ·  {2}'.trf([showDate(p['paid_on']), qtyText(p['days']), _methods.firstWhere((m) => m.$2 == p['method'], orElse: () => ('${p['method']}', '')).$1]),
+              if (p['voided'] == true) 'Undone'.tr,
+              if (p['voided'] != true && s.can(_pay, p['place_id'])) 'Tap to undo'.tr,
             ],
             trailing: Text(rupees(p['amount']),
                 style: TextStyle(fontWeight: FontWeight.w700, decoration: p['voided'] == true ? TextDecoration.lineThrough : null)),
@@ -333,15 +334,15 @@ class _LabourScreenState extends State<LabourScreen> {
   Future<void> _editWorker(_Data d, [Map? w]) async {
     final s = AppScope.of(context).session;
     final places = [for (final p in d.places) if (s.can(_write, p['id'])) ('${p['name']}', p['id'] as Object?)];
-    final v = await showForm(context, w == null ? 'Add worker' : 'Edit worker', [
-      F('name', 'Name', initial: w?['name'], required: true),
-      F('phone', 'Phone', initial: w?['phone']),
-      F('place_id', 'Works at',
+    final v = await showForm(context, w == null ? 'Add worker'.tr : 'Edit worker'.tr, [
+      F('name', 'Name'.tr, initial: w?['name'], required: true),
+      F('phone', 'Phone'.tr, initial: w?['phone']),
+      F('place_id', 'Works at'.tr,
           kind: K.choice, choices: places, initial: places.any((p) => p.$2 == w?['place_id']) ? (w?['place_id']) : null, required: true),
-      F('day_rate', 'Rate for a day', kind: K.money, initial: w?['day_rate'], required: true),
-      F('pay_cycle', 'Paid', kind: K.choice, choices: _cycles, initial: w?['pay_cycle'] ?? 'daily'),
-      F('notes', 'Notes', initial: w?['notes']),
-      F('is_active', 'Still working with us', kind: K.flag, initial: w?['is_active'] ?? true),
+      F('day_rate', 'Rate for a day'.tr, kind: K.money, initial: w?['day_rate'], required: true),
+      F('pay_cycle', 'Paid'.tr, kind: K.choice, choices: _cycles, initial: w?['pay_cycle'] ?? 'daily'),
+      F('notes', 'Notes'.tr, initial: w?['notes']),
+      F('is_active', 'Still working with us'.tr, kind: K.flag, initial: w?['is_active'] ?? true),
     ]);
     if (v == null || !mounted) return;
     final problem = workerProblem(v);
@@ -350,7 +351,7 @@ class _LabourScreenState extends State<LabourScreen> {
     final api = AppScope.of(context).session.api;
     if (await guard(context,
         () async => w == null ? api.postJson('/labour/workers', body) : api.putJson('/labour/workers/${w['id']}', body),
-        done: 'Saved')) {
+        done: 'Saved'.tr)) {
       if (mounted) _reload();
     }
   }
@@ -359,10 +360,10 @@ class _LabourScreenState extends State<LabourScreen> {
     final s = AppScope.of(context).session;
     return [
       if (d.places.any((p) => s.can(_write, p['id']))) ...[
-        FilledButton.icon(onPressed: () => _editWorker(d), icon: const Icon(Icons.add), label: const Text('Add worker')),
+        FilledButton.icon(onPressed: () => _editWorker(d), icon: const Icon(Icons.add), label: Text('Add worker'.tr)),
         gap(12),
       ],
-      if (d.workers.isEmpty) hint('No workers yet.'),
+      if (d.workers.isEmpty) hint('No workers yet.'.tr),
       for (final w in d.workers)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -371,8 +372,8 @@ class _LabourScreenState extends State<LabourScreen> {
             lines: [
               '${w['phone'] ?? ''}',
               placeName(d.places, w['place_id']),
-              '${rupees(w['day_rate'])} a day  ·  ${w['pay_cycle'] == 'weekly' ? 'Weekly' : 'Daily'}',
-              if (w['is_active'] == false) 'Switched off',
+              '{0} a day  ·  {1}'.trf([rupees(w['day_rate']), w['pay_cycle'] == 'weekly' ? 'Weekly'.tr : 'Daily'.tr]),
+              if (w['is_active'] == false) 'Switched off'.tr,
             ],
             onTap: s.can(_write, w['place_id']) ? () => _editWorker(d, w) : null,
           ),
@@ -382,16 +383,16 @@ class _LabourScreenState extends State<LabourScreen> {
 
   @override
   Widget build(BuildContext context) => Screen(
-        title: 'Daily labour',
+        title: 'Daily labour'.tr,
         body: Loader<_Data>(
           key: ValueKey('$_gen|$_place|${isoDate(_day)}'),
           load: _load,
           builder: (c, d, reload) => ListView(padding: const EdgeInsets.all(16), children: [
             SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('The day')),
-                ButtonSegment(value: 1, label: Text('To pay')),
-                ButtonSegment(value: 2, label: Text('Workers')),
+              segments: [
+                ButtonSegment(value: 0, label: Text('The day'.tr)),
+                ButtonSegment(value: 1, label: Text('To pay'.tr)),
+                ButtonSegment(value: 2, label: Text('Workers'.tr)),
               ],
               selected: {_view},
               showSelectedIcon: false,
