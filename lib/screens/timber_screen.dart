@@ -103,8 +103,9 @@ List<(String, Object?)> _named(Iterable<Map> rows) => [for (final r in rows) ('$
 List<Map> _live(List<Map> rows) => [for (final r in rows) if (r['is_active'] != false) r];
 
 class _Data {
-  _Data(this.places, this.species, this.grades, this.lots, this.summary);
+  _Data(this.places, this.species, this.grades, this.lots, this.summary, [this.yieldSummary]);
   final List<Map> places, species, grades, lots, summary;
+  final Map? yieldSummary;
 }
 
 /// What is in the yards now, by species.
@@ -144,6 +145,10 @@ class _TimberScreenState extends State<TimberScreen> {
   Future<_Data> _load(ApiClient api) async {
     Future<List<Map>> list(String path, [Map<String, String>? query]) async =>
         ((await api.getJson(path, query)) as List).cast<Map>();
+    Map? ysum;
+    try {
+      ysum = (await api.getJson('/timber/yield-summary')) as Map?;
+    } catch (_) {}
     return _Data(
       _live(await list('/plant-units/')),
       await list('/timber/species'),
@@ -157,6 +162,7 @@ class _TimberScreenState extends State<TimberScreen> {
         if (_code.isNotEmpty) 'q': _code,
       }),
       await list('/timber/summary'),
+      ysum,
     );
   }
 
@@ -450,6 +456,11 @@ class _TimberScreenState extends State<TimberScreen> {
         builder: (c, d, reload) {
           return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
             hint(summaryText(d.summary)),
+            if (d.yieldSummary != null && (numOf(d.yieldSummary!['logs_received_cft']) > 0 || numOf(d.yieldSummary!['sawn_from_logs_cft']) > 0)) ...[
+              gap(4),
+              hint('Yield: logs ${numOf(d.yieldSummary!['logs_received_cft']).toStringAsFixed(1)} cft · sawn ${numOf(d.yieldSummary!['sawn_from_logs_cft']).toStringAsFixed(1)} cft'
+                  '${d.yieldSummary!['overall_yield_percent'] != null ? ' (${numOf(d.yieldSummary!['overall_yield_percent']).toStringAsFixed(1)}%)' : ''}'),
+            ],
             gap(),
             Wrap(spacing: 8, children: [
               OutlinedButton(

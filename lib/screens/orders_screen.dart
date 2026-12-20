@@ -379,6 +379,7 @@ class _OrderPageState extends State<OrderPage> {
     ('hand_finishing', 'Hand finishing'),
     ('polishing', 'Polishing'),
     ('ready', 'Ready'),
+    ('dispatch_crating', 'Dispatch / crating'),
   ];
 
   String _stageLabel(Object? code) =>
