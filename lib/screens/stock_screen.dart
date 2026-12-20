@@ -40,6 +40,47 @@ Future<void> showMovements(BuildContext c, String title, String param, String id
   ]);
 }
 
+/// The product form's fields, with the website options the desktop's Website tab has.
+List<F> productFields([Map? i]) => [
+      F('name', 'Name'.tr, initial: i?['name'], required: true),
+      F('sku', 'Code (SKU)'.tr, initial: i?['sku'], required: true),
+      F('selling_price', 'Selling price'.tr, kind: K.money, initial: i?['selling_price']),
+      F('purchase_price', 'Buying price'.tr, kind: K.money, initial: i?['purchase_price']),
+      F('unit', 'Unit'.tr, initial: i?['unit'] ?? 'pcs'),
+      F('min_stock', 'Warn me below'.tr, kind: K.number, initial: i?['min_stock'] ?? 5),
+      if (i == null) F('current_stock', 'Starting stock'.tr, kind: K.number, initial: 0),
+      // What the website (storefront) shows, as on the desktop's Website tab.
+      F('is_published', 'Show this product on the website'.tr, kind: K.flag, initial: i?['is_published'] == true),
+      F('slug', 'Web address'.tr, initial: i?['slug'], hint: 'made from the name if empty'.tr),
+      F('description', 'Description'.tr, kind: K.multiline, initial: i?['description']),
+      F('short_desc', 'Short line'.tr, initial: i?['short_desc'], hint: 'one line for the shop page'.tr),
+      F('wood_type', 'Wood'.tr, initial: i?['wood_type'], hint: 'e.g. Teak'.tr),
+      F('dim_l', 'Length (mm)'.tr, kind: K.number, initial: (i?['dimensions_mm'] as Map?)?['l']),
+      F('dim_w', 'Width (mm)'.tr, kind: K.number, initial: (i?['dimensions_mm'] as Map?)?['w']),
+      F('dim_h', 'Height (mm)'.tr, kind: K.number, initial: (i?['dimensions_mm'] as Map?)?['h']),
+      F('made_to_order', 'Made to order'.tr, kind: K.flag, initial: i?['made_to_order'] == true),
+      F('lead_time_days', 'Lead time (days)'.tr, kind: K.number, initial: i?['lead_time_days']),
+      F('is_furniture', 'Furniture (shows in the 3D Lab)'.tr, kind: K.flag, initial: i?['is_furniture'] == true),
+    ];
+
+Map<String, Object?> productBody(Map<String, Object?> v) {
+  final dims = {
+    for (final k in ['l', 'w', 'h'])
+      if (v['dim_$k'] is num && (v['dim_$k'] as num) > 0) k: (v['dim_$k'] as num).toInt(),
+  };
+  final days = v['lead_time_days'];
+  return {
+    for (final e in v.entries)
+      if (!e.key.startsWith('dim_')) e.key: e.value,
+    'dimensions_mm': dims.isEmpty ? null : dims,
+    'lead_time_days': days is num && days > 0 ? days.toInt() : null,
+      'selling_price': v['selling_price'] ?? 0,
+      'purchase_price': v['purchase_price'] ?? 0,
+      'unit': v['unit'] ?? 'pcs',
+      if (v.containsKey('current_stock')) 'current_stock': v['current_stock'] ?? 0,
+  };
+}
+
 /// Stock: every product with its price and quantity; owner/manager can add, edit, adjust.
 class StockScreen extends StatefulWidget {
   const StockScreen({super.key});
@@ -53,36 +94,18 @@ class _StockScreenState extends State<StockScreen> {
 
   bool get _canEdit => AppScope.of(context).session.can('items:item:write');
 
-  List<F> _fields([Map? i]) => [
-        F('name', 'Name'.tr, initial: i?['name'], required: true),
-        F('sku', 'Code (SKU)'.tr, initial: i?['sku'], required: true),
-        F('selling_price', 'Selling price'.tr, kind: K.money, initial: i?['selling_price']),
-        F('purchase_price', 'Buying price'.tr, kind: K.money, initial: i?['purchase_price']),
-        F('unit', 'Unit'.tr, initial: i?['unit'] ?? 'pcs'),
-        F('min_stock', 'Warn me below'.tr, kind: K.number, initial: i?['min_stock'] ?? 5),
-        if (i == null) F('current_stock', 'Starting stock'.tr, kind: K.number, initial: 0),
-      ];
-
-  Map<String, Object?> _clean(Map<String, Object?> v) => {
-        ...v,
-        'selling_price': v['selling_price'] ?? 0,
-        'purchase_price': v['purchase_price'] ?? 0,
-        'unit': v['unit'] ?? 'pcs',
-        if (v.containsKey('current_stock')) 'current_stock': v['current_stock'] ?? 0,
-      };
-
   Future<void> _add() async {
-    final v = await showForm(context, 'Add product'.tr, _fields());
+    final v = await showForm(context, 'Add product'.tr, productFields());
     if (v == null || !mounted) return;
-    if (await guard(context, () async => AppScope.of(context).session.api.postJson('/items/', _clean(v)), done: 'Product added'.tr)) {
+    if (await guard(context, () async => AppScope.of(context).session.api.postJson('/items/', productBody(v)), done: 'Product added'.tr)) {
       setState(() => _gen++);
     }
   }
 
   Future<void> _edit(Map i) async {
-    final v = await showForm(context, 'Edit product'.tr, _fields(i));
+    final v = await showForm(context, 'Edit product'.tr, productFields(i));
     if (v == null || !mounted) return;
-    if (await guard(context, () async => AppScope.of(context).session.api.putJson('/items/${i['id']}', _clean(v)), done: 'Saved'.tr)) {
+    if (await guard(context, () async => AppScope.of(context).session.api.putJson('/items/${i['id']}', productBody(v)), done: 'Saved'.tr)) {
       setState(() => _gen++);
     }
   }
