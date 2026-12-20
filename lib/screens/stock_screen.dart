@@ -42,12 +42,22 @@ Future<void> showMovements(BuildContext c, String title, String param, String id
 }
 
 /// The product form's fields, with the website options the desktop's Website tab has.
-List<F> productFields([Map? i]) => [
+List<F> productFields([Map? i, List categories = const []]) => [
       F('name', 'Name'.tr, initial: i?['name'], required: true),
       F('sku', 'Code (SKU)'.tr, initial: i?['sku'], required: true),
       F('selling_price', 'Selling price'.tr, kind: K.money, initial: i?['selling_price']),
       F('purchase_price', 'Buying price'.tr, kind: K.money, initial: i?['purchase_price']),
       F('unit', 'Unit'.tr, initial: i?['unit'] ?? 'pcs'),
+      F('gst_percent', 'GST %'.tr, kind: K.choice, initial: numOf(i?['gst_percent']).toInt(), choices: [
+        for (final g in const [0, 5, 12, 18, 28]) ('$g%', g),
+      ]),
+      F('hsn_code', 'HSN code'.tr, initial: i?['hsn_code']),
+      F('production_cost', 'Making cost'.tr, kind: K.money, initial: i?['production_cost']),
+      if (categories.isNotEmpty)
+        F('category_id', 'Category'.tr, kind: K.choice, initial: i?['category_id'], choices: [
+          ('(none)'.tr, null),
+          for (final c in categories.cast<Map>()) ('${c['name']}', c['id']),
+        ]),
       F('min_stock', 'Warn me below'.tr, kind: K.number, initial: i?['min_stock'] ?? 5),
       if (i == null) F('current_stock', 'Starting stock'.tr, kind: K.number, initial: 0),
       // What the website (storefront) shows, as on the desktop's Website tab.
@@ -77,6 +87,8 @@ Map<String, Object?> productBody(Map<String, Object?> v) {
     'lead_time_days': days is num && days > 0 ? days.toInt() : null,
       'selling_price': v['selling_price'] ?? 0,
       'purchase_price': v['purchase_price'] ?? 0,
+      'production_cost': v['production_cost'] ?? 0,
+      'gst_percent': v['gst_percent'] ?? 0,
       'unit': v['unit'] ?? 'pcs',
       if (v.containsKey('current_stock')) 'current_stock': v['current_stock'] ?? 0,
   };
@@ -95,8 +107,18 @@ class _StockScreenState extends State<StockScreen> {
 
   bool get _canEdit => AppScope.of(context).session.can('items:item:write');
 
+  Future<List> _categories() async {
+    try {
+      return (await AppScope.of(context).session.api.getJson('/categories/') as List?) ?? [];
+    } catch (_) {
+      return []; // no right to see them, or an older server: the form leaves the field out
+    }
+  }
+
   Future<void> _add() async {
-    final v = await showForm(context, 'Add product'.tr, productFields());
+    final cats = await _categories();
+    if (!mounted) return;
+    final v = await showForm(context, 'Add product'.tr, productFields(null, cats));
     if (v == null || !mounted) return;
     if (await guard(context, () async => AppScope.of(context).session.api.postJson('/items/', productBody(v)), done: 'Product added'.tr)) {
       setState(() => _gen++);
@@ -104,7 +126,9 @@ class _StockScreenState extends State<StockScreen> {
   }
 
   Future<void> _edit(Map i) async {
-    final v = await showForm(context, 'Edit product'.tr, productFields(i));
+    final cats = await _categories();
+    if (!mounted) return;
+    final v = await showForm(context, 'Edit product'.tr, productFields(i, cats));
     if (v == null || !mounted) return;
     if (await guard(context, () async => AppScope.of(context).session.api.putJson('/items/${i['id']}', productBody(v)), done: 'Saved'.tr)) {
       setState(() => _gen++);
