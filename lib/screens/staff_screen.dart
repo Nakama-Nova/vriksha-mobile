@@ -10,6 +10,7 @@ import 'extra_roles_page.dart';
 import '../lang.dart';
 import 'workshop_screens.dart';
 import 'people_extras.dart';
+import 'visiting_card.dart';
 
 List<(String, Object?)> get _roles => <(String, Object?)>[
   ('Owner'.tr, 'owner'),
@@ -227,6 +228,8 @@ class _StaffScreenState extends State<StaffScreen> {
                     if (AppScope.of(context).session.can('shifts:shift:manage')) ('Shift'.tr, () => _shift(u)),
                     if (u['id'] != _me && AppScope.of(context).session.can('people:user:offboard'))
                       ('Last working day (leaving)'.tr, () => _leaving(u)),
+                    if (AppScope.of(context).session.can('people:user:id_card'))
+                      ('Visiting card'.tr, () => visitingCard(context, u)),
                     if (u['id'] != _me) (u['is_active'] == true ? 'Switch off'.tr : 'Switch on'.tr, () => _toggle(u)),
                   ]),
                 ),
