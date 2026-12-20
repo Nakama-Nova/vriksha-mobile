@@ -9,6 +9,7 @@ import 'documents_page.dart';
 import 'extra_roles_page.dart';
 import '../lang.dart';
 import 'workshop_screens.dart';
+import 'people_extras.dart';
 
 List<(String, Object?)> get _roles => <(String, Object?)>[
   ('Owner'.tr, 'owner'),
@@ -50,6 +51,12 @@ class StaffScreen extends StatefulWidget {
 
 class _StaffScreenState extends State<StaffScreen> {
   int _gen = 0;
+
+  Future<void> _invite(Map u) async {
+    if (!await confirm(context, 'Send a code?'.tr, 'An email goes to {0} with a fresh code to set the password.'.trf([u['username']]), ok: 'Send'.tr) || !mounted) return;
+    final api = AppScope.of(context).session.api;
+    await guard(context, () async => api.postJson('/auth/users/${u['id']}/send-invite'), done: 'Sent'.tr);
+  }
 
   /// Which shift this person works.
   Future<void> _shift(Map u) async {
@@ -182,8 +189,12 @@ class _StaffScreenState extends State<StaffScreen> {
             return rows;
           },
           builder: (c, rows, reload) => ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
-            OutlinedButton(
-                onPressed: () => pushScoped<void>(c, const ShiftsScreen()), child: Text('Shifts and holidays'.tr)),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              OutlinedButton(onPressed: () => pushScoped<void>(c, const ShiftsScreen()), child: Text('Shifts and holidays'.tr)),
+              OutlinedButton(onPressed: () => pushScoped<void>(c, const TeamTreePage()), child: Text('Who reports to whom'.tr)),
+              if (AppScope.of(c).session.can('activity:log:read'))
+                OutlinedButton(onPressed: () => pushScoped<void>(c, const DevicesPage()), child: Text('Computers and phones'.tr)),
+            ]),
             gap(12),
             for (final u in rows)
               Padding(
@@ -209,6 +220,10 @@ class _StaffScreenState extends State<StaffScreen> {
                       ('Documents'.tr, () => pushScoped<void>(context, DocumentsPage(user: u))),
                     if (u['id'] == _me || AppScope.of(context).session.can('people:user:id_card'))
                       ('ID card'.tr, () => openPdf(context, '/people/users/${u['id']}/id-card.pdf', 'id-card-${u['username']}')),
+                    if (u['id'] != _me && AppScope.of(context).session.can('people:user:update'))
+                      ('Cards and chips'.tr, () => pushScoped<void>(context, CredentialsPage(user: u))),
+                    if (u['id'] != _me && u['is_active'] == true && AppScope.of(context).session.can('people:user:invite'))
+                      ('Send a new sign-in code by email'.tr, () => _invite(u)),
                     if (AppScope.of(context).session.can('shifts:shift:manage')) ('Shift'.tr, () => _shift(u)),
                     if (u['id'] != _me && AppScope.of(context).session.can('people:user:offboard'))
                       ('Last working day (leaving)'.tr, () => _leaving(u)),

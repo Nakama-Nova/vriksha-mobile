@@ -104,6 +104,7 @@ class StockScreen extends StatefulWidget {
 class _StockScreenState extends State<StockScreen> {
   String _q = '';
   int _gen = 0;
+  Map<String, dynamic> _held = {};
 
   bool get _canEdit => AppScope.of(context).session.can('items:item:write');
 
@@ -178,7 +179,15 @@ class _StockScreenState extends State<StockScreen> {
         fab: _canEdit ? addFab('Add product'.tr, _add) : null,
         body: Loader<List>(
           key: ValueKey(_gen),
-          load: (api) => api.allItems(),
+          load: (api) async {
+            final items = await api.allItems();
+            try {
+              _held = Map<String, dynamic>.from(await api.getJson('/items/held') as Map);
+            } catch (_) {
+              _held = {}; // an older server, or no right to see it
+            }
+            return items;
+          },
           builder: (c, items, reload) {
             final q = _q.toLowerCase();
             final shown = items
@@ -193,7 +202,10 @@ class _StockScreenState extends State<StockScreen> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: RowCard(
                     title: '${i['name']}',
-                    lines: ['${i['sku'] ?? ''} · ${rupees(i['selling_price'])}'],
+                    lines: [
+                      '${i['sku'] ?? ''} · ${rupees(i['selling_price'])}',
+                      if (numOf(_held['${i['id']}']) > 0) '{0} held for orders: {1} can be sold'.trf([numOf(_held['${i['id']}']), numOf(i['current_stock']) - numOf(_held['${i['id']}'])]),
+                    ],
                     onTap: () => _open(i),
                     trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                       Text('${numOf(i['current_stock'])} ${i['unit'] ?? ''}',

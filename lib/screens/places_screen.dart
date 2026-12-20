@@ -4,6 +4,7 @@ import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
 import '../lang.dart';
+import 'people_extras.dart' show whereAmI;
 
 String get notPlaced => 'Not placed yet'.tr;
 List<(String, Object?)> get _placeKinds => <(String, Object?)>[('Plant unit'.tr, 'plant'), ('Shop'.tr, 'shop')];
@@ -131,6 +132,11 @@ class _PlacesScreenState extends State<PlacesScreen> {
           return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
             hint('Each place keeps its own count; the total on a product or material does not change when you move it.'
                 '{0}'.trf([canMove ? ' Tap a row to move it.'.tr : ''])),
+            gap(10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(onPressed: () => whereAmI(context), child: Text('Where am I?'.tr)),
+            ),
             gap(10),
             if (canMove)
               Align(
