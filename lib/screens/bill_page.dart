@@ -11,6 +11,7 @@ import 'expenses_screen.dart' show methodWord;
 import 'history_screen.dart' show isCancelled, payColour, payWord, refundEstimate;
 import 'places_screen.dart' show qtyText;
 import '../lang.dart';
+import 'eway_page.dart';
 
 /// How a bill can be paid (the server accepts only these), and how a refund can be made.
 List<(String, Object?)> get billMethods => <(String, Object?)>[
@@ -208,6 +209,10 @@ class _BillPageState extends State<BillPage> {
                   OutlinedButton(
                       onPressed: () => sendBillOnWhatsApp(context, s.api, sale, items: items),
                       child: Text('Send on WhatsApp'.tr)),
+                if (!cancelled && items.any((i) => i['timber_unit'] != null) && s.can('sales:sale:read'))
+                  OutlinedButton(
+                      onPressed: () => pushScoped<void>(context, EwayPage(saleId: '${sale['id']}', canEdit: s.can('sales:sale:create'))),
+                      child: Text('E-way bill'.tr)),
                 if (!cancelled && due > 0 && s.can('sales:payment:add'))
                   FilledButton(onPressed: () => _addPayment(sale), child: Text('Add payment'.tr)),
                 if (canReturn && s.can('sales:sale:return'))

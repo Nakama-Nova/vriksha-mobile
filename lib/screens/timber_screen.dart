@@ -240,6 +240,14 @@ class _TimberScreenState extends State<TimberScreen> {
   /// Issue to a job, write off waste, or set the pieces after a stock count.
   Future<void> _pieces(Map lot, String action, String title) async {
     final count = action == 'adjust';
+    var jobs = <Map>[];
+    if (action == 'issue') {
+      // an older server has no list of open jobs: issue with a note, as before
+      try {
+        jobs = ((await AppScope.of(context).session.api.getJson('/timber/open-jobs') as List?) ?? []).cast<Map>();
+      } catch (_) {}
+      if (!mounted) return;
+    }
     final key = count ? 'counted_pieces' : 'pieces';
     final have = numOf(lot['pieces']).toInt();
     final v = await showForm(
@@ -247,12 +255,100 @@ class _TimberScreenState extends State<TimberScreen> {
         '$title: ${lot['lot_code']}',
         [
           F(key, count ? 'Pieces counted'.tr : 'Pieces'.tr, kind: K.number, initial: count ? have : 1, required: true),
+          if (jobs.isNotEmpty)
+            F('job_id', 'For job'.tr, kind: K.choice, choices: [
+              ('(none: say why in the note)'.tr, null),
+              for (final j in jobs) ('${j['job_number']} ${j['what'] ?? ''}'.trim(), j['id']),
+            ]),
           F('note', 'Note'.tr, hint: 'Which job, or why (at least 3 letters)'.tr),
         ],
         ok: title,
         preview: (_) => '{0} piece(s) in the book, {1} cft'.trf([have, lot['cft']]),
-        check: (v) => tidyPieces(v, key, count ? 0 : 1, count ? 100000 : have));
+        check: (v) => v['job_id'] != null && '${v['note'] ?? ''}'.isEmpty
+            ? tidyPieces({...v, 'note': 'for a job'}, key, count ? 0 : 1, count ? 100000 : have)
+            : tidyPieces(v, key, count ? 0 : 1, count ? 100000 : have));
     if (v != null && mounted) await _post('/timber/lots/${lot['id']}/$action', v, count ? 'Count saved'.tr : 'Saved'.tr);
+  }
+
+  /// Saw some logs: the sizes that came out, each of which becomes its own lot. Waste is worked out by the server.
+  Future<void> _saw(Map lot) async {
+    final have = numOf(lot['pieces']).toInt();
+    final head = await showForm(context, 'Saw logs: {0}'.trf([lot['lot_code']]), [
+      F('pieces', 'Logs to saw'.tr, kind: K.number, required: true, initial: have),
+      F('note', 'Note (optional)'.tr),
+    ], ok: 'Next'.tr, about: 'Each size becomes its own lot. Sawing cannot be undone.'.tr,
+        check: (v) => numOf(v['pieces']) < 1 || numOf(v['pieces']) > have ? 'Between 1 and {0}.'.trf([have]) : null);
+    if (head == null || !mounted) return;
+    final sizes = <Map<String, Object?>>[];
+    Object? length = lot['length_ft'];
+    while (sizes.length < 20) {
+      final v = await showForm(context, 'Size {0}'.trf([sizes.length + 1]), [
+        F('pieces', 'Pieces'.tr, kind: K.number, required: true),
+        F('length_ft', 'Length, feet'.tr, kind: K.number, required: true, initial: length),
+        F('width_in', 'Width, inches'.tr, kind: K.number, required: true),
+        F('thickness_in', 'Thickness, inches'.tr, kind: K.number, required: true),
+      ], ok: 'Add'.tr, about: sizes.isEmpty ? null : '{0} size(s) so far.'.trf([sizes.length]));
+      if (v == null || !mounted) return;
+      length = v['length_ft'];
+      sizes.add({
+        'pieces': numOf(v['pieces']).toInt(),
+        'length_ft': numOf(v['length_ft']).toString(),
+        'width_in': numOf(v['width_in']).toString(),
+        'thickness_in': numOf(v['thickness_in']).toString(),
+      });
+      if (!await confirm(context, 'Another size?'.tr, '{0} size(s) so far.'.trf([sizes.length]), ok: 'Another size'.tr) || !mounted) break;
+    }
+    final api = AppScope.of(context).session.api;
+    Map made = {};
+    if (await guard(context, () async => made = await api.postJson('/timber/lots/${lot['id']}/convert',
+            {'pieces': numOf(head['pieces']).toInt(), 'outputs': sizes, 'note': head['note']}) as Map) &&
+        mounted) {
+      snack(context, 'Sawn into {0}; waste {1} cft'.trf([[for (final l in (made['lots'] as List? ?? const [])) '${l['lot_code']}'].join(', '), '${made['waste_cft']}']));
+      setState(() => _gen++);
+    }
+  }
+
+  /// Pieces sawn or issued for a job that came back unused.
+  Future<void> _returnFromJob(Map lot) async {
+    final api = AppScope.of(context).session.api;
+    List jobs = [];
+    if (!await guard(context, () async => jobs = (await api.getJson('/timber/open-jobs') as List?) ?? []) || !mounted) return;
+    if (jobs.isEmpty) return snack(context, 'No job is open.'.tr);
+    final v = await showForm(context, 'Return pieces from a job'.tr, [
+      F('job_id', 'Job'.tr, kind: K.choice, required: true, choices: [
+        for (final j in jobs.cast<Map>()) ('${j['job_number']} ${j['what'] ?? ''}'.trim(), j['id']),
+      ]),
+      F('pieces', 'Pieces coming back'.tr, kind: K.number, required: true, initial: 1),
+    ], ok: 'Return'.tr);
+    if (v == null || !mounted) return;
+    await _post('/timber/lots/${lot['id']}/return-from-job', {'job_id': v['job_id'], 'pieces': numOf(v['pieces']).toInt()}, 'Saved'.tr);
+  }
+
+  /// The yard's licence number, and the register of timber in and out for a period (PDF).
+  Future<void> _register(_Data d) async {
+    final s = AppScope.of(context).session;
+    final api = s.api;
+    final yards = [for (final p in d.places) if (s.can(_move, p['id']) || s.can(_receive, p['id']) || s.can(_master)) p];
+    if (yards.isEmpty) return snack(context, 'No yard to show.'.tr);
+    final now = DateTime.now();
+    final v = await showForm(context, 'Timber register'.tr, [
+      _choice('place_id', 'Yard'.tr, _named(yards), yards.first['id']),
+      F('start', 'From'.tr, kind: K.date, initial: isoDate(DateTime(now.year, now.month, 1))),
+      F('end', 'To'.tr, kind: K.date, initial: isoDate(now)),
+    ], ok: 'Make the register'.tr);
+    if (v == null || !mounted) return;
+    await openPdf(context, Uri(path: '/timber/register.pdf', queryParameters: {
+      'place_id': '${v['place_id']}', 'start_date': '${v['start']}', 'end_date': '${v['end']}'}).toString(), 'timber-register');
+    if (!mounted) return;
+    // the licence number printed on it
+    Map cur = {};
+    await guard(context, () async => cur = (await api.getJson('/timber/yards/${v['place_id']}/licence') as Map?) ?? {});
+    if (!mounted || !s.can(_master)) return;
+    final l = await showForm(context, 'Yard licence number'.tr, [F('licence_no', 'Licence number'.tr, initial: cur['licence_no'])],
+        about: 'Printed on the register. Leave as it is if it is right.'.tr);
+    if (l != null && mounted) {
+      await guard(context, () async => api.putJson('/timber/yards/${v['place_id']}/licence', {'licence_no': l['licence_no']}), done: 'Saved'.tr);
+    }
   }
 
   void _actions(_Data d, Map lot) {
@@ -268,6 +364,8 @@ class _TimberScreenState extends State<TimberScreen> {
         ('Issue pieces to a job'.tr, () => _pieces(lot, 'issue', 'Issue'.tr)),
         ('Write off: lost, rotted or cut to waste'.tr, () => _pieces(lot, 'write-off', 'Write off'.tr)),
         ('Count: set the pieces after a stock count'.tr, () => _pieces(lot, 'adjust', 'Count'.tr)),
+        ('Return pieces from a job'.tr, () => _returnFromJob(lot)),
+        if ('${lot['form']}' == 'log') ('Saw the logs into sizes'.tr, () => _saw(lot)),
       ],
     ]);
   }
@@ -359,6 +457,8 @@ class _TimberScreenState extends State<TimberScreen> {
                     c, stockPdfPath(_status, yard: _yard, species: _species, seasoning: _season, code: _code), 'timber-stock'),
                 child: Text('Print stock'.tr),
               ),
+              OutlinedButton(onPressed: () => openPdf(c, '/timber/prices.pdf', 'timber-price-list'), child: Text('Price list'.tr)),
+              OutlinedButton(onPressed: () => _register(d), child: Text('Register'.tr)),
               if (s.can(_master))
                 OutlinedButton(
                   onPressed: () async {

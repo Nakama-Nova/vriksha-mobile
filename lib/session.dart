@@ -107,6 +107,7 @@ const _navActions = <String, List<String>>{
     'letters:purchase_receipt:issue', 'letters:completion_certificate:issue',
   ],
   'journal': ['site:journal:write'],
+  'website': ['site:content:manage'],
   'stock': ['items:item:read'],
   'materials': ['inventory:raw_material:read'],
   'purchases': ['purchases:purchase:create', 'finance:ledger:read'], // the accountant looks
@@ -114,6 +115,8 @@ const _navActions = <String, List<String>>{
   'demolition': ['demolition:building:read'],
   'places': ['inventory:stock_location:view'],
   'lab': ['lab:part:read'],
+  'production': ['production:job:read'],
+  'backup': ['system:backup:read'],
   'restoration': ['restoration:project:access'],
   'designs': ['restoration:project:access'],
   'machines': ['machines:tool:view'],
@@ -129,6 +132,7 @@ const _navActions = <String, List<String>>{
   'budgets': ['budgets:budget:read'],
   'accounts': ['finance:ledger:read'],
   'loans': ['finance:ledger:read'],
+  'shop': ['system:settings:manage', 'site:content:manage', 'letters:terms:write', 'system:sms:manage', 'sales:online_payments:manage'],
   'roles': ['iam:role:read'],
   'reports': ['reports:report:read'],
 };

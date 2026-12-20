@@ -8,6 +8,9 @@ import '../widgets.dart';
 import 'documents_page.dart';
 import 'extra_roles_page.dart';
 import '../lang.dart';
+import 'workshop_screens.dart';
+import 'people_extras.dart';
+import 'visiting_card.dart';
 
 List<(String, Object?)> get _roles => <(String, Object?)>[
   ('Owner'.tr, 'owner'),
@@ -49,6 +52,55 @@ class StaffScreen extends StatefulWidget {
 
 class _StaffScreenState extends State<StaffScreen> {
   int _gen = 0;
+
+  Future<void> _invite(Map u) async {
+    if (!await confirm(context, 'Send a code?'.tr, 'An email goes to {0} with a fresh code to set the password.'.trf([u['username']]), ok: 'Send'.tr) || !mounted) return;
+    final api = AppScope.of(context).session.api;
+    await guard(context, () async => api.postJson('/auth/users/${u['id']}/send-invite'), done: 'Sent'.tr);
+  }
+
+  /// Which shift this person works.
+  Future<void> _shift(Map u) async {
+    final api = AppScope.of(context).session.api;
+    List shifts = [];
+    if (!await guard(context, () async => shifts = (await api.getJson('/shifts') as List?) ?? []) || !mounted) return;
+    final v = await showForm(context, 'Shift of {0}'.trf([u['username']]), [
+      F('shift_id', 'Shift'.tr, kind: K.choice, initial: u['shift_id'], choices: [
+        ('(none)'.tr, null),
+        for (final x in shifts.cast<Map>()) ('${x['name']} ${'${x['start_time']}'.substring(0, 5)}-${'${x['end_time']}'.substring(0, 5)}', x['id']),
+      ]),
+    ]);
+    if (v == null || !mounted) return;
+    if (await guard(context, () async => api.putJson('/people/users/${u['id']}/shift', {'shift_id': v['shift_id']}), done: 'Saved'.tr)) {
+      setState(() => _gen++);
+    }
+  }
+
+  /// The last working day; the account goes off the day after. The server answers with what is still owed.
+  Future<void> _leaving(Map u) async {
+    final api = AppScope.of(context).session.api;
+    final v = await showForm(context, 'Last working day of {0}'.trf([u['username']]), [
+      F('last_working_date', 'Last working day'.tr, kind: K.date, required: true),
+      F('note', 'Note'.tr),
+    ], about: 'The account is switched off the day after.'.tr, ok: 'Set'.tr);
+    if (v == null || !mounted) return;
+    Map r = {};
+    if (await guard(context, () async => r = await api.postJson('/people/users/${u['id']}/offboard', {
+          'last_working_date': v['last_working_date'],
+          if ('${v['note'] ?? ''}'.isNotEmpty) 'note': v['note'],
+        }) as Map) &&
+        mounted) {
+      setState(() => _gen++);
+      await infoSheet(context, 'Settlement'.tr, [
+        kv('Last working day'.tr, showDate(r['last_working_date'])),
+        kv('Account off from'.tr, showDate(r['deactivates_on'])),
+        kv('Daily wages not yet paid'.tr, rupees(r['pending_daily'])),
+        kv('Piece work, overtime, bonus'.tr, rupees(r['pending_extras'])),
+        kv('Advance they owe'.tr, rupees(r['advance_balance'])),
+        kv('To pay them'.tr, rupees(r['net_to_pay']), color: okGreen),
+      ]);
+    }
+  }
 
   Future<void> _twoStepOff(Map u) async {
     final api = AppScope.of(context).session.api;
@@ -138,6 +190,13 @@ class _StaffScreenState extends State<StaffScreen> {
             return rows;
           },
           builder: (c, rows, reload) => ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              OutlinedButton(onPressed: () => pushScoped<void>(c, const ShiftsScreen()), child: Text('Shifts and holidays'.tr)),
+              OutlinedButton(onPressed: () => pushScoped<void>(c, const TeamTreePage()), child: Text('Who reports to whom'.tr)),
+              if (AppScope.of(c).session.can('activity:log:read'))
+                OutlinedButton(onPressed: () => pushScoped<void>(c, const DevicesPage()), child: Text('Computers and phones'.tr)),
+            ]),
+            gap(12),
             for (final u in rows)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -162,6 +221,15 @@ class _StaffScreenState extends State<StaffScreen> {
                       ('Documents'.tr, () => pushScoped<void>(context, DocumentsPage(user: u))),
                     if (u['id'] == _me || AppScope.of(context).session.can('people:user:id_card'))
                       ('ID card'.tr, () => openPdf(context, '/people/users/${u['id']}/id-card.pdf', 'id-card-${u['username']}')),
+                    if (u['id'] != _me && AppScope.of(context).session.can('people:user:update'))
+                      ('Cards and chips'.tr, () => pushScoped<void>(context, CredentialsPage(user: u))),
+                    if (u['id'] != _me && u['is_active'] == true && AppScope.of(context).session.can('people:user:invite'))
+                      ('Send a new sign-in code by email'.tr, () => _invite(u)),
+                    if (AppScope.of(context).session.can('shifts:shift:manage')) ('Shift'.tr, () => _shift(u)),
+                    if (u['id'] != _me && AppScope.of(context).session.can('people:user:offboard'))
+                      ('Last working day (leaving)'.tr, () => _leaving(u)),
+                    if (AppScope.of(context).session.can('people:user:id_card'))
+                      ('Visiting card'.tr, () => visitingCard(context, u)),
                     if (u['id'] != _me) (u['is_active'] == true ? 'Switch off'.tr : 'Switch on'.tr, () => _toggle(u)),
                   ]),
                 ),

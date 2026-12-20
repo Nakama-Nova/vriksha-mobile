@@ -51,6 +51,23 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
     }
   }
 
+  Future<void> _cancel(Map p) async {
+    final why = await askWhy(context, 'Cancel this purchase?'.tr, 'Why is it cancelled?'.tr);
+    if (why == null || !mounted) return;
+    final api = AppScope.of(context).session.api;
+    if (await guard(context, () async => api.postJson('/purchases/${p['id']}/cancel', {'reason': why}),
+        done: 'Purchase cancelled'.tr)) {
+      setState(() => _gen++);
+    }
+  }
+
+  Future<void> _payments(Map p) async {
+    await pushScoped<void>(context, PaymentsPage(purchase: p));
+    if (mounted) setState(() => _gen++);
+  }
+
+  Future<void> _dues() => pushScoped<void>(context, const DuesPage());
+
   Future<void> _new() async {
     final created = await pushScoped<bool>(context, const _NewPurchase());
     if (created == true) setState(() => _gen++);
@@ -70,6 +87,9 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
             return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
               hint('Record timber and materials you buy. When the goods arrive, tap the purchase and confirm: that adds them to stock.'.tr),
               gap(12),
+              if (AppScope.of(context).session.can('purchases:purchase:read'))
+                OutlinedButton(onPressed: _dues, child: Text('Money we owe suppliers'.tr)),
+              gap(12),
               if (rows.isEmpty) hint('No purchases yet.'.tr),
               for (final p in rows)
                 Padding(
@@ -86,6 +106,10 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                     onTap: () => actionSheet(context, 'Purchase'.tr, [
                       ('View lines'.tr, () => _view(p)),
                       if (p['status'] == 'pending') ('Goods received: confirm'.tr, () => _confirm(p)),
+                      if (AppScope.of(context).session.can('purchases:purchase:confirm'))
+                        ('Payments to the supplier'.tr, () => _payments(p)),
+                      if (p['status'] == 'pending' && AppScope.of(context).session.can('purchases:purchase:cancel'))
+                        ('Cancel this purchase'.tr, () => _cancel(p)),
                     ]),
                   ),
                 ),
@@ -221,5 +245,147 @@ class _NewPurchaseState extends State<_NewPurchase> {
             ]),
           ),
         ]),
+      );
+}
+
+const _methods = <(String, Object?)>[
+  ('Cash', 'cash'), ('UPI', 'upi'), ('Bank transfer', 'bank'), ('Cheque', 'cheque'), ('Card', 'card'),
+];
+
+/// One bill: what is still owed, what was paid, a new payment, and cancelling a wrong one.
+class PaymentsPage extends StatefulWidget {
+  const PaymentsPage({super.key, required this.purchase});
+  final Map purchase;
+  @override
+  State<PaymentsPage> createState() => _PaymentsPageState();
+}
+
+class _PaymentsPageState extends State<PaymentsPage> {
+  int _gen = 0;
+
+  double _owed(List pays) {
+    final total = numOf(widget.purchase['total_amount']).toDouble();
+    // marked paid when saved with nothing entered: settled
+    if (pays.isEmpty && widget.purchase['payment_status'] == 'paid') return 0;
+    final paid = pays.where((p) => p['voided_at'] == null).fold<double>(0, (a, p) => a + numOf(p['amount']));
+    return (total - paid).clamp(0, double.infinity).toDouble();
+  }
+
+  Future<void> _pay(double owed) async {
+    final saved = await formUntilSaved(
+      context,
+      'Record a payment'.tr,
+      {'amount': owed, 'method': 'cash', 'paid_on': isoDate(DateTime.now())},
+      (v) => [
+        F('amount', 'Amount'.tr, kind: K.money, required: true, initial: v['amount']),
+        F('method', 'Paid by'.tr, kind: K.choice, choices: [for (final m in _methods) (m.$1.tr, m.$2)], initial: v['method']),
+        F('paid_on', 'On'.tr, kind: K.date, initial: v['paid_on']),
+        F('note', 'Note'.tr, hint: 'optional, e.g. cheque number'.tr, initial: v['note']),
+      ],
+      (api, v) async {
+        await api.postJson('/purchases/${widget.purchase['id']}/payments', {
+          'amount': numOf(v['amount']).toStringAsFixed(2),
+          'method': v['method'],
+          'paid_on': v['paid_on'],
+          'note': v['note'],
+        });
+        return true;
+      },
+      check: (v) => numOf(v['amount']) <= 0 || numOf(v['amount']) > owed + 0.001
+          ? 'Enter an amount up to {0}.'.trf([rupees(owed)])
+          : null,
+    );
+    if (saved && mounted) setState(() => _gen++);
+  }
+
+  Future<void> _void(Map pay) async {
+    final why = await askWhy(context, 'Cancel this payment?'.tr, 'Why is it cancelled?'.tr);
+    if (why == null || !mounted) return;
+    final api = AppScope.of(context).session.api;
+    if (await guard(context, () async => api.postJson('/purchases/payments/${pay['id']}/void', {'reason': why}),
+        done: 'Payment cancelled'.tr)) {
+      setState(() => _gen++);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final can = AppScope.of(context).session.can('purchases:purchase:confirm');
+    return Screen(
+      title: 'Payments'.tr,
+      body: Loader<List>(
+        key: ValueKey(_gen),
+        load: (api) async => (await api.getJson('/purchases/${widget.purchase['id']}/payments') as List?) ?? [],
+        builder: (c, pays, reload) {
+          final owed = _owed(pays);
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            WarmCard(
+                child: Column(children: [
+              kv('Bill total'.tr, rupees(widget.purchase['total_amount'])),
+              kv('Still to pay'.tr, rupees(owed), color: owed > 0 ? badRed : okGreen),
+            ])),
+            gap(12),
+            if (can && owed > 0) FilledButton(onPressed: () => _pay(owed), child: Text('Record payment'.tr)),
+            gap(12),
+            if (pays.isEmpty) hint('No payments yet.'.tr),
+            for (final p in pays)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: RowCard(
+                  title: '${rupees(p['amount'])} · ${'${p['method']}'.tr}',
+                  lines: [
+                    showDate(p['paid_on']),
+                    if ('${p['note'] ?? ''}'.isNotEmpty) '${p['note']}',
+                    if (p['voided_at'] != null) 'Cancelled: {0}'.trf(['${p['void_reason'] ?? ''}']),
+                  ],
+                  trailing: p['voided_at'] != null
+                      ? StatusChip('Cancelled'.tr, badRed)
+                      : (can ? IconButton(onPressed: () => _void(p), icon: const Icon(Icons.close, color: badRed)) : null),
+                ),
+              ),
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+/// Every unpaid bill, the supplier owed the most first.
+class DuesPage extends StatelessWidget {
+  const DuesPage({super.key});
+  @override
+  Widget build(BuildContext context) => Screen(
+        title: 'Money we owe'.tr,
+        body: Loader<List>(
+          load: (api) async => (await api.getJson('/purchases/dues') as List?) ?? [],
+          builder: (c, dues, reload) {
+            final total = dues.fold<double>(0, (a, d) => a + numOf(d['owed']));
+            return ListView(padding: const EdgeInsets.all(16), children: [
+              WarmCard(child: Text(dues.isEmpty ? 'Nothing is owed to any supplier.'.tr : 'We owe {0} to {1} supplier(s)'.trf([rupees(total), dues.length]), style: serif(20))),
+              gap(12),
+              for (final d in dues.cast<Map>())
+                for (final b in (d['bills'] as List? ?? const []).cast<Map>())
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: RowCard(
+                      title: '${d['supplier_name']}${b['part_paid_unrecorded'] == true ? ' *' : ''} · ${rupees(b['balance'])}',
+                      lines: [
+                        '${b['invoice_number'] ?? 'no bill number'.tr} · ${showDate(b['purchase_date'])}',
+                        'Bill {0} · paid {1}'.trf([rupees(b['total']), rupees(b['paid'])]),
+                        if ('${d['phone'] ?? ''}'.isNotEmpty) '${d['phone']}',
+                      ],
+                      onTap: () => pushScoped<void>(
+                          context,
+                          PaymentsPage(purchase: {
+                            'id': b['purchase_id'],
+                            'total_amount': b['total'],
+                            'payment_status': numOf(b['paid']) > 0 ? 'partial' : 'pending',
+                          })),
+                    ),
+                  ),
+              if (dues.isNotEmpty) hint('A star means the bill was marked part paid but the amount was never entered. Enter it here.'.tr),
+            ]);
+          },
+        ),
       );
 }

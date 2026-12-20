@@ -50,6 +50,8 @@ dependencies:
   printing: ^5.14.2   # share or print a letter's PDF
   pdf: ^3.11.0   # the till's X and Z reports are made on the phone
   geolocator: ^14.0.2   # the phone's GPS position for check-in and check-out
+  share_plus: ^13.3.1
+  qr_flutter: ^4.1.0
 
 dev_dependencies:
   flutter_test:

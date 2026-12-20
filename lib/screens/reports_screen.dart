@@ -4,6 +4,7 @@ import '../kit.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../lang.dart';
+import 'insights_screen.dart';
 
 /// Reports: totals and the low-stock list (owner and manager).
 class ReportsScreen extends StatelessWidget {
@@ -31,6 +32,9 @@ class ReportsScreen extends StatelessWidget {
                 if (numOf(sales['total_tax']) > 0) Metric('Total tax'.tr, rupees(sales['total_tax'])),
                 Metric('Low stock items'.tr, '${low.length}', color: badRed),
               ]),
+              gap(12),
+              FilledButton(
+                  onPressed: () => pushScoped<void>(c, const InsightsScreen()), child: Text('GST, earnings, buyers and stock cover'.tr)),
               heading('Low stock alerts'.tr),
               if (low.isEmpty) hint('Nothing is running low.'.tr),
               for (final i in low)

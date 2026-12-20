@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../kit.dart';
 import '../theme.dart';
+import '../widgets.dart';
 import 'expenses_screen.dart' show payMethods, methodWord;
 import 'staff_screen.dart' show roleWords;
 import '../lang.dart';
@@ -54,6 +55,73 @@ class _WagesScreenState extends State<WagesScreen> {
       'quantity': bonus ? 1 : (v['quantity'] ?? 1),
       'rate': v['rate'],
     }, 'Added'.tr);
+  }
+
+  Future<void> _voidPay(Map pay) async {
+    final why = await askWhy(context, 'Cancel this pay-out?'.tr, 'Why is it cancelled?'.tr);
+    if (why == null || !mounted) return;
+    final api = AppScope.of(context).session.api;
+    if (await guard(context, () async => api.postJson('/payroll/payments/${pay['id']}/void', {'reason': why}),
+        done: 'Pay-out cancelled'.tr)) {
+      setState(() => _gen++);
+    }
+  }
+
+  /// What was lent and taken back, newest first; a wrong entry is cancelled with a reason.
+  Future<void> _advances(Map p) async {
+    final api = AppScope.of(context).session.api;
+    Map led = {};
+    if (!await guard(context, () async => led = await api.getJson('/payroll/advances/${p['user_id']}') as Map) || !mounted) return;
+    final can = AppScope.of(context).session.can('payroll:advance:void');
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) {
+          final rows = ((led['entries'] as List?) ?? const []).cast<Map>();
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.6,
+            maxChildSize: 0.92,
+            builder: (_, ctl) => ListView(controller: ctl, padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
+              Text('Advances'.tr, style: serif(24)),
+              kv('They owe'.tr, rupees(led['balance'])),
+              gap(8),
+              if (rows.isEmpty) hint('No advances yet.'.tr),
+              for (final e in rows)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: RowCard(
+                    title: numOf(e['amount']) >= 0 ? 'Lent {0}'.trf([rupees(e['amount'])]) : 'Taken back {0}'.trf([rupees(numOf(e['amount']).abs())]),
+                    lines: [
+                      showDate(e['given_on']),
+                      if ('${e['notes'] ?? ''}'.isNotEmpty) '${e['notes']}',
+                      if (e['voided_at'] != null) 'Cancelled: {0}'.trf(['${e['void_reason'] ?? ''}']),
+                    ],
+                    trailing: e['voided_at'] != null
+                        ? StatusChip('Cancelled'.tr, badRed)
+                        : (can && e['payment_id'] == null
+                            ? IconButton(
+                                icon: const Icon(Icons.close, color: badRed),
+                                onPressed: () async {
+                                  final why = await askWhy(ctx, 'Cancel this entry?'.tr, 'Why is it cancelled?'.tr);
+                                  if (why == null || !ctx.mounted) return;
+                                  if (await guard(ctx, () async => api.postJson('/payroll/advances/${e['id']}/void', {'reason': why}),
+                                      done: 'Entry cancelled'.tr)) {
+                                    led = await api.getJson('/payroll/advances/${p['user_id']}') as Map;
+                                    set(() {});
+                                  }
+                                })
+                            : null),
+                  ),
+                ),
+            ]),
+          );
+        },
+      ),
+    );
+    if (mounted) setState(() => _gen++);
   }
 
   Future<void> _advance(Map? p) async {
@@ -147,6 +215,7 @@ class _WagesScreenState extends State<WagesScreen> {
                     if (numOf(p['owed_gross']) > 0) ('Pay'.tr, () => _pay(p)),
                     ('Add work or bonus'.tr, () => _work(p)),
                     ('Advance'.tr, () => _advance(p)),
+                    ('Advances: see or cancel'.tr, () => _advances(p)),
                   ]),
                 ),
               ),
@@ -161,7 +230,14 @@ class _WagesScreenState extends State<WagesScreen> {
                     '${p['paid_on']} · ${methodWord(p['method'])}',
                     'Earned {0} · Taken back {1}'.trf([rupees(numOf(p['gross_daily']) + numOf(p['gross_extras'])), rupees(p['deductions'])]),
                   ],
-                  trailing: Text(rupees(p['net_paid']), style: const TextStyle(fontWeight: FontWeight.w700, color: okGreen)),
+                  trailing: p['voided_at'] != null
+                      ? StatusChip('Cancelled'.tr, badRed)
+                      : Text(rupees(p['net_paid']), style: const TextStyle(fontWeight: FontWeight.w700, color: okGreen)),
+                  onTap: () => actionSheet(context, 'Pay-out'.tr, [
+                    ('Payslip (PDF)'.tr, () => openPdf(context, '/payroll/payments/${p['id']}/payslip.pdf', 'payslip')),
+                    if (p['voided_at'] == null && AppScope.of(context).session.can('payroll:payment:void'))
+                      ('Cancel this pay-out'.tr, () => _voidPay(p)),
+                  ]),
                 ),
               ),
           ]);

@@ -29,12 +29,15 @@ import 'screens/roles_screen.dart';
 import 'screens/scans_screen.dart';
 import 'screens/staff_screen.dart';
 import 'screens/statutory_screen.dart';
+import 'screens/shop_settings_screen.dart';
 import 'screens/stock_screen.dart';
 import 'screens/tasks_screen.dart';
 import 'screens/till_screen.dart';
 import 'screens/timber_screen.dart';
 import 'screens/wages_screen.dart';
+import 'screens/website_screen.dart';
 import 'screens/workforce_screen.dart';
+import 'screens/workshop_screens.dart';
 import 'lang.dart';
 
 /// One screen of the desktop's sidebar. [section] is the heading it sits under (Home has none).
@@ -69,6 +72,7 @@ List<Module> get modules => <Module>[
   Module('demolition', 'Demolition'.tr, '🏚️', (_) => const DemolitionScreen(), section: 'Stock and buying'.tr),
   Module('purchases', 'Purchases'.tr, '🛒', (_) => const PurchasesScreen(), section: 'Stock and buying'.tr),
   Module('places', 'Places'.tr, '📍', (_) => const PlacesScreen(), section: 'Stock and buying'.tr),
+  Module('production', 'Production'.tr, '🔨', (_) => const ProductionScreen(), section: 'Workshop'.tr),
   // The desktop's 3D Lab opens a web viewer; the phone's part of it is capturing scans.
   Module('lab', '3D Lab'.tr, '🧊', (c) {
     final s = AppScope.of(c);
@@ -89,7 +93,10 @@ List<Module> get modules => <Module>[
   Module('accounts', 'Accounts'.tr, '📒', (_) => const AccountsScreen(), section: 'Money'.tr),
   Module('loans', 'Loans'.tr, '🤝', (_) => const LoansScreen(), section: 'Money'.tr),
   Module('reports', 'Reports'.tr, '📊', (_) => const ReportsScreen(), section: 'Money'.tr),
+  Module('website', 'Website editor'.tr, '🌐', (_) => const WebsiteEditorScreen(), section: 'Website'.tr),
   Module('journal', 'Journal'.tr, '📰', (_) => const JournalScreen(), section: 'Website'.tr),
+  Module('shop', 'Shop settings'.tr, '⚙️', (_) => const ShopSettingsScreen(), section: 'Access'.tr),
   Module('roles', 'Roles'.tr, '🔑', (_) => const RolesScreen(), section: 'Access'.tr),
   Module('activity', 'Activity'.tr, '🕘', (_) => const ActivityScreen(), section: 'Access'.tr),
+  Module('backup', 'Backup'.tr, '☁', (_) => const BackupScreen(), section: 'Access'.tr),
 ];

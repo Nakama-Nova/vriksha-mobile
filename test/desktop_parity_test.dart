@@ -21,10 +21,10 @@ void main() {
     final ids = modules.map((m) => m.id).toList();
     Set<String> seen(String role) => {for (final id in ids) if (as_(role).allows(id)) id};
     expect(seen('owner'), ids.toSet());
-    expect(seen('manager'), ids.toSet()..removeAll({'staff', 'restoration', 'designs', 'activity', 'demolition'}));
+    expect(seen('manager'), ids.toSet()..removeAll({'staff', 'restoration', 'designs', 'activity', 'demolition', 'backup'}));
     expect(seen('sales').intersection({'reports', 'lab', 'materials', 'purchases', 'staff', 'wages', 'expenses', 'profit'}), isEmpty);
     expect(seen('sales'), containsAll(['bill', 'buyers', 'history', 'workforce']));
-    expect(seen('achari'), {'home', 'tasks', 'stock', 'timber', 'workforce', 'lab', 'wages', 'machines'});
+    expect(seen('achari'), {'home', 'tasks', 'stock', 'timber', 'workforce', 'lab', 'wages', 'machines', 'production'});
     expect(seen('worker'), {'home', 'tasks', 'stock', 'workforce', 'lab', 'wages'});
     expect(as_('worker').can('sales:sale:create'), isFalse);
   });
@@ -37,11 +37,11 @@ void main() {
     expect(bySection[null], ['Home', 'My tasks']); // the task board is the phone's own, like Alerts
     expect(bySection['Selling'], ['New Bill', 'Till', 'Bill History', 'Orders', 'Estimates', 'Buyers', 'Letters']);
     expect(bySection['Stock and buying'], ['Stock', 'Materials', 'Timber', 'Demolition', 'Purchases', 'Places']);
-    expect(bySection['Workshop'], ['3D Lab', 'Restoration', 'Designs', 'Machines and tools']);
+    expect(bySection['Workshop'], ['Production', '3D Lab', 'Restoration', 'Designs', 'Machines and tools']);
     expect(bySection['People and pay'], ['Attendance', 'Leave', 'Wages', 'Daily labour', 'Statutory pay', 'Staff']);
     expect(bySection['Money'], ['Expenses', 'Profit', 'Budgets', 'Accounts', 'Loans', 'Reports']);
-    expect(bySection['Website'], ['Journal']);
-    expect(bySection['Access'], ['Roles', 'Activity']);
+    expect(bySection['Website'], ['Website editor', 'Journal']);
+    expect(bySection['Access'], ['Shop settings', 'Roles', 'Activity', 'Backup']);
   });
 
   test('budgets: owner and manager look, nobody else; the rest of the desktop rules', () {

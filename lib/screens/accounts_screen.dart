@@ -350,6 +350,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
         }
         data = entries;
         accounts = (await api.getJson('/finance/accounts') as List).cast<Map>();
+      case 'history':
+        data = (await api.getJson('/finance/history', {'limit': '200'}) as List?) ?? [];
       default:
         final trial = await api.getJson('/finance/trial-balance', _asOf) as Map;
         data = {for (final r in trial['rows'] as List) r['code']: r['balance']};
@@ -403,6 +405,21 @@ class _AccountsScreenState extends State<AccountsScreen> {
       ..._report('Expenses'.tr, p['expenses'] as List? ?? const []),
     ];
   }
+
+  /// Who changed what, newest first. All dates, whatever period is picked above.
+  List<Widget> _history(List rows) => [
+        hint('Who changed what, newest first. All dates, whatever period is picked above.'.tr),
+        gap(8),
+        if (rows.isEmpty) hint('Nothing yet.'.tr),
+        for (final r in rows.cast<Map>())
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: RowCard(
+              title: '${r['what']}',
+              lines: ['${showDate(r['at'])} ${showTime(r['at'])} · ${r['who']}', '${r['details'] ?? ''}'],
+            ),
+          ),
+      ];
 
   List<Widget> _balanceSheet(Map b) => [
         Text(
@@ -556,6 +573,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
       ('Trial balance'.tr, 'trial'),
       ('Entries'.tr, 'entries'),
       ('Accounts'.tr, 'accounts'),
+      ('History'.tr, 'history'),
     ];
     return Screen(
       title: 'Accounts'.tr,
@@ -633,6 +651,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   'balance' => _balanceSheet(books.data as Map),
                   'trial' => _trialBalance(books.data as Map),
                   'entries' => _entries(books.data as List<Map>, books.accounts),
+                  'history' => _history(books.data as List),
                   _ => _chart(books.accounts, books.data as Map),
                 },
               ]);

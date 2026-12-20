@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
+import '../widgets.dart';
 import '../whatsapp.dart';
 import 'expenses_screen.dart' show payMethods, methodWord;
 import 'letters_screen.dart' show issueLetter;
@@ -262,6 +263,12 @@ class _OrderPageState extends State<OrderPage> {
     await _change(() => _api.patchJson('/orders/$_id/status', {'status': 'cancelled', 'notes': notes}), 'Order cancelled'.tr);
   }
 
+  Future<void> _voidPayment(Map p) async {
+    final why = await askWhy(context, 'Cancel this payment?'.tr, 'Why is it cancelled?'.tr);
+    if (why == null || !mounted) return;
+    await _change(() => _api.postJson('/orders/$_id/payments/${p['id']}/void', {'reason': why}), 'Payment cancelled'.tr);
+  }
+
   Future<void> _pay() async {
     final v = await showForm(context, 'Payment for {0}'.trf([_o['order_number']]), [
       F('amount', 'Amount'.tr, kind: K.money, required: true, initial: _due > 0 ? _due : null, hint: 'Due {0}'.trf([rupees(_due)])),
@@ -444,7 +451,13 @@ class _OrderPageState extends State<OrderPage> {
             lines: [
               '${p['paid_on']} · ${methodWord(p['method'])}',
               [p['reference'], p['note']].where((x) => x != null && '$x'.isNotEmpty).join(' · '),
+              if (p['voided_at'] != null) 'Cancelled: {0}'.trf(['${p['void_reason'] ?? ''}']),
             ],
+            trailing: p['voided_at'] != null
+                ? StatusChip('Cancelled'.tr, badRed)
+                : (AppScope.of(context).session.can('sales:order:payment_void')
+                    ? IconButton(onPressed: () => _voidPayment(p), icon: const Icon(Icons.close, color: badRed))
+                    : null),
           ),
       ]),
     );
