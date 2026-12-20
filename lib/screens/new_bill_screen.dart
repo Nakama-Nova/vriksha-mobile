@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import '../whatsapp.dart';
 import 'bill_lines.dart';
+import 'razorpay_sheet.dart';
 import 'till_screen.dart';
 import '../lang.dart';
 
@@ -39,6 +40,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
   TextEditingController? _search;
   String? _loadError;
   bool _busy = false;
+  bool _razorpayOn = false;
   // One id per distinct bill: if the answer is lost and the user taps again, the
   // server returns the bill it already recorded instead of billing twice.
   String? _clientId;
@@ -87,6 +89,9 @@ class _NewBillScreenState extends State<NewBillScreen> {
     final scope = AppScope.of(context);
     _loadPlaces(scope.session.api);
     _loadShopState(scope.session.api);
+    scope.session.api.getJson('/online-payments/available').then((v) {
+      if (mounted && v is Map) setState(() => _razorpayOn = v['enabled'] == true);
+    }).catchError((_) {}); // an older server: no button
     try {
       final items = await scope.session.api.allItems();
       if (mounted) {
@@ -145,7 +150,15 @@ class _NewBillScreenState extends State<NewBillScreen> {
     }
   }
 
-  Future<void> _create() async {
+  Future<void> _razorpay() async {
+    if (_cart.isEmpty) return snack(context, 'Please add at least one item.'.tr);
+    if (_phone.text.trim().isEmpty || _name.text.trim().isEmpty) return snack(context, "Please enter the buyer's phone number and name.".tr);
+    final total = double.parse((_subtotal + _tax).toStringAsFixed(2));
+    final paid = await takeByRazorpay(context, total);
+    if (paid != null && mounted) await _create(counterId: '${paid['id']}');
+  }
+
+  Future<void> _create({String? counterId}) async {
     final phone = _phone.text.trim(), name = _name.text.trim();
     if (phone.isEmpty) return snack(context, "Please enter the buyer's phone number.".tr);
     if (name.isEmpty) return snack(context, "Please enter the buyer's name.".tr);
@@ -167,6 +180,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
         'location_id': ?_soldFrom,
         'customer_id': (cust as Map)['id'],
         'client_id': _clientId,
+        if (counterId != null) ...{'payment_method': 'razorpay', 'payment_status': 'paid', 'counter_payment_id': counterId},
       }) as Map;
     });
     tillChanged.value++; // new takings, or the server just refused for want of a till
@@ -321,8 +335,10 @@ class _NewBillScreenState extends State<NewBillScreen> {
                   TextButton(
                       onPressed: _cart.isEmpty ? null : () => setState(() { _cart.clear(); _clientId = null; }),
                       child: Text('Clear'.tr)),
+                  if (_razorpayOn)
+                    OutlinedButton(onPressed: _busy ? null : _razorpay, child: Text('Take by Razorpay'.tr)),
                   FilledButton(
-                      onPressed: _busy ? null : _create,
+                      onPressed: _busy ? null : () => _create(),
                       child: Text(_busy ? 'Creating…'.tr : 'Create bill'.tr)),
                 ]),
               ]),
