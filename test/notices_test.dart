@@ -178,7 +178,7 @@ void main() {
       expect(announced, ['9.9.9']);
     });
 
-    test('a refused token is forgotten, so later rounds stop', () async {
+    test('a refused token ends the round but is not wiped by the background round', () async {
       var cleared = 0;
       final s = Session('https://shop.test', 't', 'asha', 'owner');
       final client = ApiClient('https://shop.test',
@@ -194,7 +194,7 @@ void main() {
         ),
         throwsA(isA<ApiException>()),
       );
-      expect(cleared, 1);
+      expect(cleared, 1); // the hook runs; the real one keeps the stored sign-in
     });
 
     test('an unreachable server ends the round quietly', () async {

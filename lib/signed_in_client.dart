@@ -48,7 +48,8 @@ class SignedInClient extends http.BaseClient {
     if (refresh == null) return false;
     final r = await _inner.post(Uri.parse('$baseUrl/auth/refresh'),
         headers: {'Content-Type': 'application/json'}, body: jsonEncode({'refresh_token': refresh}));
-    if (r.statusCode == 401) return false;
+    // Another part of the app (the background round) may have renewed it first: then it is fine.
+    if (r.statusCode == 401) return await _read('token') != used;
     // busy or starting up: this is "no connection", not "signed out"
     if (r.statusCode != 200) throw http.ClientException('Could not renew the sign-in (${r.statusCode})');
     final j = jsonDecode(r.body) as Map;
