@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../api.dart';
 import '../kit.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../whatsapp.dart';
+import 'documents_page.dart' show checkDocument, docType;
 import 'expenses_screen.dart' show payMethods, methodWord;
 import 'letters_screen.dart' show issueLetter;
 import '../lang.dart';
@@ -371,6 +373,104 @@ class _OrderPageState extends State<OrderPage> {
     ]);
   }
 
+  static const _progressStages = <(String, String)>[
+    ('timber_selected', 'Timber selected'),
+    ('rough_carving', 'Rough carving'),
+    ('hand_finishing', 'Hand finishing'),
+    ('polishing', 'Polishing'),
+    ('ready', 'Ready'),
+  ];
+
+  String _stageLabel(Object? code) =>
+      _progressStages.where((e) => e.$1 == code).map((e) => e.$2.tr).firstOrNull ?? '$code';
+
+  Future<void> _addProgressPhoto() async {
+    final form = await showForm(
+      context,
+      'Add progress photo'.tr,
+      [
+        F('stage', 'Stage'.tr, kind: FKind.pick, options: [for (final s in _progressStages) (s.$2.tr, s.$1)], initial: 'rough_carving'),
+        F('note', 'Note (optional)'.tr),
+      ],
+      ok: 'Pick photo'.tr,
+    );
+    if (form == null || !mounted) return;
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 88);
+    if (picked == null || !mounted) return;
+    final problem = checkDocument(picked.name, await picked.length());
+    if (problem != null) {
+      if (mounted) snack(context, problem);
+      return;
+    }
+    final type = docType(picked.name) ?? 'image/jpeg';
+    final note = '${form['note'] ?? ''}'.trim();
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    await guard(context, () async {
+      await _api.postFile('/orders/$_id/progress-photos', bytes, picked.name, type, {
+        'stage': '${form['stage']}',
+        if (note.isNotEmpty) 'note': note,
+      });
+    }, done: 'Progress photo added'.tr);
+  }
+
+  Future<void> _progressPhotos() async {
+    var rows = <Map<String, dynamic>>[];
+    final images = <String, Uint8List>{};
+    final ok = await guard(context, () async {
+      final raw = await _api.getJson('/orders/$_id/progress-photos') as List;
+      rows = raw.cast<Map<String, dynamic>>();
+      for (final p in rows) {
+        final pid = '${p['id']}';
+        images[pid] = await _api.getBytes('/orders/$_id/progress-photos/$pid/image');
+      }
+    });
+    if (!ok || !mounted) return;
+    await infoSheet(context, 'Workshop progress'.tr, [
+      if (_manage)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: FilledButton.icon(
+            onPressed: () async {
+              Navigator.of(context).pop();
+              await _addProgressPhoto();
+            },
+            icon: const Icon(Icons.add_a_photo_outlined),
+            label: Text('Add progress photo'.tr),
+          ),
+        ),
+      if (rows.isEmpty) hint('No workshop progress photos yet.'.tr),
+      for (final p in rows) ...[
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                _chip(_stageLabel(p['stage']), textMuted),
+                const SizedBox(width: 8),
+                Expanded(child: Text('${p['created_at']}'.split('T').first, style: const TextStyle(color: textMuted, fontSize: 12))),
+                if (_manage)
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, color: badRed),
+                    onPressed: () async {
+                      final pid = '${p['id']}';
+                      final deleted = await guard(context, () => _api.deleteJson('/orders/$_id/progress-photos/$pid'), done: 'Removed'.tr);
+                      if (deleted && mounted) Navigator.of(context).pop();
+                    },
+                  ),
+              ]),
+              if (p['note'] != null && '${p['note']}'.isNotEmpty)
+                Padding(padding: const EdgeInsets.only(top: 4, bottom: 6), child: Text('${p['note']}')),
+              if (images['${p['id']}'] != null)
+                InteractiveViewer(child: Image.memory(images['${p['id']}']!, errorBuilder: (_, _, _) => hint('This picture could not be opened.'.tr))),
+            ],
+          ),
+        ),
+      ],
+    ]);
+  }
+
   Widget _chip(String text, Color c) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(border: Border.all(color: c, width: 1.2), borderRadius: BorderRadius.circular(999)),
@@ -417,6 +517,8 @@ class _OrderPageState extends State<OrderPage> {
           if (step != null && _manage) FilledButton(onPressed: _advance, child: Text(step.$2)),
           if (photoCount(specs) > 0)
             OutlinedButton(onPressed: () => _photos(photoCount(specs)), child: Text("Customer's photos ({0})".trf([photoCount(specs)]))),
+          if (status != 'cancelled')
+            OutlinedButton(onPressed: _progressPhotos, child: Text('Progress photos'.tr)),
           if (status != 'cancelled')
             OutlinedButton(
               onPressed: _due <= 0 && amountOf(o) > 0 ? null : _pay, // nothing left to collect
