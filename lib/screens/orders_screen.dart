@@ -389,7 +389,7 @@ class _OrderPageState extends State<OrderPage> {
       context,
       'Add progress photo'.tr,
       [
-        F('stage', 'Stage'.tr, kind: FKind.pick, options: [for (final s in _progressStages) (s.$2.tr, s.$1)], initial: 'rough_carving'),
+        F('stage', 'Stage'.tr, kind: K.choice, choices: [for (final s in _progressStages) (s.$2.tr, s.$1)], initial: 'rough_carving'),
         F('note', 'Note (optional)'.tr),
       ],
       ok: 'Pick photo'.tr,
