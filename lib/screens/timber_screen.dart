@@ -255,6 +255,49 @@ class _TimberScreenState extends State<TimberScreen> {
     if (v != null && mounted) await _post('/timber/lots/${lot['id']}/$action', v, count ? 'Count saved'.tr : 'Saved'.tr);
   }
 
+  /// Pieces sawn or issued for a job that came back unused.
+  Future<void> _returnFromJob(Map lot) async {
+    final api = AppScope.of(context).session.api;
+    List jobs = [];
+    if (!await guard(context, () async => jobs = (await api.getJson('/timber/open-jobs') as List?) ?? []) || !mounted) return;
+    if (jobs.isEmpty) return snack(context, 'No job is open.'.tr);
+    final v = await showForm(context, 'Return pieces from a job'.tr, [
+      F('job_id', 'Job'.tr, kind: K.choice, required: true, choices: [
+        for (final j in jobs.cast<Map>()) ('${j['job_number'] ?? j['number'] ?? ''} ${j['item_name'] ?? j['custom_desc'] ?? ''}'.trim(), j['id']),
+      ]),
+      F('pieces', 'Pieces coming back'.tr, kind: K.number, required: true, initial: 1),
+    ], ok: 'Return'.tr);
+    if (v == null || !mounted) return;
+    await _post('/timber/lots/${lot['id']}/return-from-job', {'job_id': v['job_id'], 'pieces': numOf(v['pieces']).toInt()}, 'Saved'.tr);
+  }
+
+  /// The yard's licence number, and the register of timber in and out for a period (PDF).
+  Future<void> _register(_Data d) async {
+    final s = AppScope.of(context).session;
+    final api = s.api;
+    final yards = [for (final p in d.places) if (s.can(_move, p['id']) || s.can(_receive, p['id']) || s.can(_master)) p];
+    if (yards.isEmpty) return snack(context, 'No yard to show.'.tr);
+    final now = DateTime.now();
+    final v = await showForm(context, 'Timber register'.tr, [
+      _choice('place_id', 'Yard'.tr, _named(yards), yards.first['id']),
+      F('start', 'From'.tr, kind: K.date, initial: isoDate(DateTime(now.year, now.month, 1))),
+      F('end', 'To'.tr, kind: K.date, initial: isoDate(now)),
+    ], ok: 'Make the register'.tr);
+    if (v == null || !mounted) return;
+    await openPdf(context, Uri(path: '/timber/register.pdf', queryParameters: {
+      'place_id': '${v['place_id']}', 'start_date': '${v['start']}', 'end_date': '${v['end']}'}).toString(), 'timber-register');
+    if (!mounted) return;
+    // the licence number printed on it
+    Map cur = {};
+    await guard(context, () async => cur = (await api.getJson('/timber/yards/${v['place_id']}/licence') as Map?) ?? {});
+    if (!mounted || !s.can(_master)) return;
+    final l = await showForm(context, 'Yard licence number'.tr, [F('licence_no', 'Licence number'.tr, initial: cur['licence_no'])],
+        about: 'Printed on the register. Leave as it is if it is right.'.tr);
+    if (l != null && mounted) {
+      await guard(context, () async => api.putJson('/timber/yards/${v['place_id']}/licence', {'licence_no': l['licence_no']}), done: 'Saved'.tr);
+    }
+  }
+
   void _actions(_Data d, Map lot) {
     final s = AppScope.of(context).session;
     final live = lot['status'] == 'in_stock';
@@ -268,6 +311,7 @@ class _TimberScreenState extends State<TimberScreen> {
         ('Issue pieces to a job'.tr, () => _pieces(lot, 'issue', 'Issue'.tr)),
         ('Write off: lost, rotted or cut to waste'.tr, () => _pieces(lot, 'write-off', 'Write off'.tr)),
         ('Count: set the pieces after a stock count'.tr, () => _pieces(lot, 'adjust', 'Count'.tr)),
+        ('Return pieces from a job'.tr, () => _returnFromJob(lot)),
       ],
     ]);
   }
@@ -359,6 +403,8 @@ class _TimberScreenState extends State<TimberScreen> {
                     c, stockPdfPath(_status, yard: _yard, species: _species, seasoning: _season, code: _code), 'timber-stock'),
                 child: Text('Print stock'.tr),
               ),
+              OutlinedButton(onPressed: () => openPdf(c, '/timber/prices.pdf', 'timber-price-list'), child: Text('Price list'.tr)),
+              OutlinedButton(onPressed: () => _register(d), child: Text('Register'.tr)),
               if (s.can(_master))
                 OutlinedButton(
                   onPressed: () async {

@@ -166,6 +166,65 @@ class _ShopSettingsScreenState extends State<ShopSettingsScreen> {
     if (saved && mounted) setState(() => _gen++);
   }
 
+  /// What the SMS company gave: the web address, sender name and the approved wording. The key is typed by
+  /// the owner and never read back; leave it empty to keep the one saved.
+  Future<void> _sms() async {
+    final api = AppScope.of(context).session.api;
+    Map cur = {};
+    if (!await guard(context, () async => cur = await api.getJson('/sms/settings') as Map) || !mounted) return;
+    final saved = await formUntilSaved(
+      context,
+      'SMS codes'.tr,
+      {'enabled': cur['enabled'] == true, 'api_url': cur['api_url'], 'sender_id': cur['sender_id'], 'entity_id': cur['entity_id'], 'template_id': cur['template_id'], 'otp_template': cur['otp_template']},
+      (v) => [
+        F('enabled', 'Send sign-in codes by SMS'.tr, kind: K.flag, initial: v['enabled']),
+        F('api_url', 'Web address from the SMS company'.tr, initial: v['api_url']),
+        F('api_secret', cur['has_api_key'] == true ? 'Key (empty keeps the saved one)'.tr : 'Key'.tr, kind: K.password),
+        F('sender_id', 'Sender name (up to 11 letters)'.tr, initial: v['sender_id']),
+        F('entity_id', 'Entity ID'.tr, initial: v['entity_id']),
+        F('template_id', 'Template ID'.tr, initial: v['template_id']),
+        F('otp_template', 'Approved message'.tr, kind: K.multiline, initial: v['otp_template']),
+      ],
+      (api, v) async {
+        final body = {for (final e in v.entries) if (e.key != 'api_secret' || '${e.value ?? ''}'.isNotEmpty) e.key: e.value};
+        await api.putJson('/sms/settings', body);
+        return true;
+      },
+    );
+    if (!saved || !mounted) return;
+    final t = await showForm(context, 'Send a test message?'.tr, [F('phone', 'Mobile number'.tr, required: true)],
+        ok: 'Send'.tr, about: 'Sends the approved message with the code 123456.'.tr);
+    if (t == null || !mounted) return;
+    Map reply = {};
+    if (await guard(context, () async => reply = await api.postJson('/sms/test', {'phone': t['phone']}) as Map) && mounted) {
+      snack(context, 'The SMS company said: {0}'.trf(['${reply['reply']}']));
+    }
+  }
+
+  /// Razorpay: the owner types the keys; they are never read back.
+  Future<void> _razorpay() async {
+    final api = AppScope.of(context).session.api;
+    Map cur = {};
+    if (!await guard(context, () async => cur = await api.getJson('/online-payments/settings') as Map) || !mounted) return;
+    await formUntilSaved(
+      context,
+      'Online payments'.tr,
+      {'enabled': cur['enabled'] == true, 'key_id': cur['key_id']},
+      (v) => [
+        F('enabled', 'Take payments online'.tr, kind: K.flag, initial: v['enabled']),
+        F('key_id', 'Key ID (starts rzp_)'.tr, initial: v['key_id']),
+        F('key_secret', cur['has_key_secret'] == true ? 'Key secret (empty keeps the saved one)'.tr : 'Key secret'.tr, kind: K.password),
+        F('webhook_secret', cur['has_webhook_secret'] == true ? 'Webhook secret (empty keeps the saved one)'.tr : 'Webhook secret'.tr, kind: K.password),
+      ],
+      (api, v) async {
+        final body = {for (final e in v.entries) if (!{'key_secret', 'webhook_secret'}.contains(e.key) || '${e.value ?? ''}'.isNotEmpty) e.key: e.value};
+        await api.putJson('/online-payments/settings', body);
+        return true;
+      },
+      about: '${cur['test_mode'] == true ? 'Test mode.'.tr : 'Live mode.'.tr} ${'Webhook address: {0}'.trf(['${cur['webhook_url'] ?? ''}'])}',
+    );
+  }
+
   Future<void> _original(_Group g) async {
     if (!await confirm(context, 'Use the original values?'.tr, 'Everything in {0} goes back to what the program had.'.trf([g.title.tr])) || !mounted) return;
     final api = AppScope.of(context).session.api;
@@ -185,7 +244,18 @@ class _ShopSettingsScreenState extends State<ShopSettingsScreen> {
             return ListView(padding: const EdgeInsets.all(16), children: [
               hint('The shop\'s own choices, filled in here instead of written into the programs.'.tr),
               gap(12),
-              if (mine.isEmpty) hint('Nothing here is yours to change.'.tr),
+              if (mine.isEmpty &&
+                  !AppScope.of(context).session.can('system:sms:manage') &&
+                  !AppScope.of(context).session.can('sales:online_payments:manage'))
+                hint('Nothing here is yours to change.'.tr),
+              if (AppScope.of(context).session.can('system:sms:manage'))
+                Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: RowCard(title: 'SMS codes'.tr, lines: ['The SMS company\'s details and a test message'.tr], onTap: _sms)),
+              if (AppScope.of(context).session.can('sales:online_payments:manage'))
+                Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: RowCard(title: 'Online payments'.tr, lines: ['Razorpay keys'.tr], onTap: _razorpay)),
               for (final g in mine)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
