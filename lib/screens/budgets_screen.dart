@@ -88,6 +88,28 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     }
   }
 
+  Future<void> _approveOverrun(Map s) async {
+    final v = await showForm(
+      context,
+      'Approve budget overrun'.tr,
+      [
+        F('extra_amount', 'Extra amount (₹)'.tr, kind: K.money, initial: '5000', required: true),
+      ],
+      ok: 'Approve'.tr,
+    );
+    if (v == null || !mounted) return;
+    final extra = _num(v['extra_amount']);
+    if (extra <= 0) return;
+    final api = AppScope.of(context).session.api;
+    if (await guard(
+      context,
+      () async => api.postJson('/budgets/${s['id']}/approve-overrun?extra_amount=$extra', {}),
+      done: 'Overrun approved'.tr,
+    )) {
+      setState(() => _gen++);
+    }
+  }
+
   Widget _card(Map s, bool owner) {
     final amount = _num(s['amount']);
     final spent = _num(s['spent']);
@@ -120,10 +142,11 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
             style: const TextStyle(color: textMuted, fontSize: 13),
           ),
           if (owner)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(onPressed: () => _set(s), child: Text(amount > 0 ? 'Change budget'.tr : 'Set a budget'.tr)),
-            ),
+            Wrap(spacing: 8, children: [
+              TextButton(onPressed: () => _set(s), child: Text(amount > 0 ? 'Change budget'.tr : 'Set a budget'.tr)),
+              if (state == 'over' && s['id'] != null)
+                TextButton(onPressed: () => _approveOverrun(s), child: Text('Approve overrun…'.tr)),
+            ]),
         ]),
       ),
     );
