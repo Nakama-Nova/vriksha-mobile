@@ -4,6 +4,7 @@ import '../kit.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../lang.dart';
+import 'product_photos.dart';
 
 Map<String, String> get movementWords => {
   'adjustment': 'Manual change'.tr,
@@ -143,6 +144,7 @@ class _StockScreenState extends State<StockScreen> {
         ('Stock history'.tr, () => showMovements(context, 'History: {0}'.trf([i['name']]), 'item_id', '${i['id']}')),
         if (_canEdit) ('Adjust stock'.tr, () => _adjust(i)),
         if (_canEdit) ('Edit product'.tr, () => _edit(i)),
+        if (AppScope.of(context).session.can('assets:file:read')) ('Photos'.tr, () => pushScoped<void>(context, ProductPhotosPage(item: i))),
         if (_canEdit) ('Delete'.tr, () => _delete(i)),
       ]);
 
