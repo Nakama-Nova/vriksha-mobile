@@ -515,26 +515,29 @@ class _OrderPageState extends State<OrderPage> {
         gap(12),
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (step != null && _manage) FilledButton(onPressed: _advance, child: Text(step.$2)),
-          if (photoCount(specs) > 0)
-            OutlinedButton(onPressed: () => _photos(photoCount(specs)), child: Text("Customer's photos ({0})".trf([photoCount(specs)]))),
-          if (status != 'cancelled')
-            OutlinedButton(onPressed: _progressPhotos, child: Text('Progress photos'.tr)),
           if (status != 'cancelled')
             OutlinedButton(
               onPressed: _due <= 0 && amountOf(o) > 0 ? null : _pay, // nothing left to collect
               child: Text('Record payment'.tr),
             ),
-          if (status != 'cancelled')
-            OutlinedButton(onPressed: () => issueLetter(context, 'order_confirmation', order: _o), child: Text('Confirmation letter'.tr)),
-          if (status != 'cancelled')
-            OutlinedButton(
-                onPressed: () => openWhatsApp(context, o['customer_phone'] as String?, orderMessage(o)),
-                child: Text('Send on WhatsApp'.tr)),
           if (billed != null || _billable.contains(status))
             OutlinedButton(onPressed: _bill, child: Text(billed != null ? 'Open bill'.tr : 'Create bill'.tr)),
-          if (isOpen && _manage && billed == null) OutlinedButton(onPressed: _edit, child: Text('Edit'.tr)),
-          if (isOpen && _manage && billed == null)
-            OutlinedButton(onPressed: _cancel, child: Text('Cancel order'.tr, style: TextStyle(color: badRed))),
+          if (status != 'cancelled')
+            OutlinedButton(onPressed: _progressPhotos, child: Text('Progress photos'.tr)),
+          if (status != 'cancelled' || photoCount(specs) > 0)
+            OutlinedButton(
+              onPressed: () {
+                final items = <(String, VoidCallback)>[
+                  if (photoCount(specs) > 0) ("Customer's photos ({0})".trf([photoCount(specs)]), () => _photos(photoCount(specs))),
+                  if (status != 'cancelled') ('Confirmation letter'.tr, () => issueLetter(context, 'order_confirmation', order: _o)),
+                  if (status != 'cancelled') ('Send on WhatsApp'.tr, () => openWhatsApp(context, o['customer_phone'] as String?, orderMessage(o))),
+                  if (isOpen && _manage && billed == null) ('Edit'.tr, _edit),
+                  if (isOpen && _manage && billed == null) ('Cancel order'.tr, _cancel),
+                ];
+                if (items.isNotEmpty) actionSheet(context, '${o['order_number']}', items);
+              },
+              child: Text('More'.tr),
+            ),
         ]),
         gap(16),
         heading('Pieces ordered'.tr),
