@@ -126,10 +126,11 @@ class ScanJob {
 
 /// The newest published version of this app.
 class LatestApp {
-  LatestApp(this.version, this.notes, this.size);
+  LatestApp(this.version, this.notes, this.size, [this.sha256 = '']);
   final String version;
   final String notes;
   final int size;
+  final String sha256;
 }
 
 class CatalogItem {
@@ -251,7 +252,12 @@ class ApiClient {
     final r = await _send(() => _http.get(_uri('/app/updates/mobile/latest'), headers: _headers));
     if (r.statusCode == 404) return null;
     final j = _decode(r) as Map<String, dynamic>;
-    return LatestApp(j['version'] as String, (j['notes'] as String?) ?? '', (j['size'] as num?)?.toInt() ?? 0);
+    return LatestApp(
+      j['version'] as String,
+      (j['notes'] as String?) ?? '',
+      (j['size'] as num?)?.toInt() ?? 0,
+      (j['sha256'] as String?) ?? '',
+    );
   }
 
   /// A short-lived download address for [version]; open it in the browser.
