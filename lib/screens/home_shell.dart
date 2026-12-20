@@ -59,6 +59,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   final _scaffold = GlobalKey<ScaffoldState>();
   String _id = 'home';
+  String _menuQuery = '';
   // A screen is built the first time it is opened and then kept, so signing in never
   // waits on every screen's data at once.
   final _opened = <String>{'home'};
@@ -231,15 +232,47 @@ class _HomeShellState extends State<HomeShell> {
                 ),
               ]),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: TextField(
+                onChanged: (v) => setState(() => _menuQuery = v.trim().toLowerCase()),
+                style: const TextStyle(color: surfaceWarm, fontSize: 14),
+                decoration: InputDecoration(
+                  hintText: 'Find a screen…'.tr,
+                  hintStyle: const TextStyle(color: _sideText, fontSize: 13),
+                  prefixIcon: const Icon(Icons.search, color: brandGold, size: 18),
+                  isDense: true,
+                  filled: true,
+                  fillColor: _sideHover,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: brandGold, width: 1),
+                  ),
+                ),
+              ),
+            ),
             Expanded(
-              child: ListView(padding: EdgeInsets.zero, children: [
-                for (final (i, m) in _allowed.indexed) ...[
-                  // a heading above the first screen of each group, as on the desktop
-                  if (m.section != null && (i == 0 || _allowed[i - 1].section != m.section)) _sectionHeading(m.section!),
-                  _navButton(m.id, Text('${m.emoji}   ${m.label}')),
-                ],
-              ]),
+              child: Builder(builder: (context) {
+                final items = _menuQuery.isEmpty
+                    ? _allowed
+                    : [
+                        for (final m in _allowed)
+                          if (m.label.toLowerCase().contains(_menuQuery) ||
+                              (m.section ?? '').toLowerCase().contains(_menuQuery))
+                            m,
+                      ];
+                return ListView(padding: EdgeInsets.zero, children: [
+                  for (final (i, m) in items.indexed) ...[
+                    // a heading above the first screen of each group, as on the desktop
+                    if (m.section != null && (i == 0 || items[i - 1].section != m.section)) _sectionHeading(m.section!),
+                    _navButton(m.id, Text('${m.emoji}   ${m.label}')),
+                  ],
+                ]);
+              }),
             ),
             // pinned under the list, so it is in reach however many screens the role has
             ListenableBuilder(
