@@ -6,6 +6,7 @@ import '../shop_status.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../lang.dart';
+import 'update_prompt.dart';
 
 /// The list of what the shop wants you to know, and the app-update card when one is out.
 class NoticesScreen extends StatelessWidget {
@@ -55,14 +56,24 @@ class NoticesScreen extends StatelessWidget {
                       Text(update.notes, style: const TextStyle(fontSize: 13, color: textMuted)),
                     ],
                     const SizedBox(height: 10),
-                    Row(children: [
-                      FilledButton(
-                        onPressed: status.openUpdate,
-                        child: Text('Download ({0})'.trf([update.sizeLabel])),
+                    if (status.downloadingUpdate) ...[
+                      LinearProgressIndicator(value: status.downloadProgress),
+                      const SizedBox(height: 6),
+                      Text(
+                        status.downloadProgress != null
+                            ? 'Downloading… {0}%'.trf([(status.downloadProgress! * 100).round()])
+                            : 'Downloading…'.tr,
+                        style: const TextStyle(fontSize: 12, color: textMuted),
                       ),
-                      const SizedBox(width: 8),
-                      TextButton(onPressed: status.putOffUpdate, child: Text('Later'.tr)),
-                    ]),
+                    ] else
+                      Row(children: [
+                        FilledButton(
+                          onPressed: () => promptAndInstallUpdate(context, status),
+                          child: Text('Install update ({0})'.trf([update.sizeLabel])),
+                        ),
+                        const SizedBox(width: 8),
+                        TextButton(onPressed: status.putOffUpdate, child: Text('Later'.tr)),
+                      ]),
                   ]),
                 ),
                 const SizedBox(height: 12),

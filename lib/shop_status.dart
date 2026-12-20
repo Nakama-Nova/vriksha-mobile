@@ -41,6 +41,9 @@ class ShopStatus extends ChangeNotifier with WidgetsBindingObserver {
 
   NoticeState state = NoticeState();
   AppUpdate? update; // newer than the installed app, and not put off
+  bool downloadingUpdate = false;
+  double? downloadProgress;
+  String? updateError;
   bool _disposed = false;
 
   int get unread => state.unread;
@@ -126,6 +129,36 @@ class ShopStatus extends ChangeNotifier with WidgetsBindingObserver {
     final u = update;
     return u == null ? false : _updates.open(u);
   }
+
+  Future<InstallResult?> installUpdate() async {
+    final u = update;
+    if (u == null || downloadingUpdate) return null;
+    downloadingUpdate = true;
+    downloadProgress = 0;
+    updateError = null;
+    if (!_disposed) notifyListeners();
+    try {
+      return await _updates.downloadAndInstall(
+        u,
+        onProgress: (p) {
+          downloadProgress = p;
+          if (!_disposed) notifyListeners();
+        },
+      );
+    } on UpdateException catch (e) {
+      updateError = e.message;
+      return null;
+    } catch (_) {
+      updateError = 'Could not install the update. Please try again.';
+      return null;
+    } finally {
+      downloadingUpdate = false;
+      downloadProgress = null;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<void> openInstallSettings() => _updates.openInstallSettings();
 
   @override
   void dispose() {

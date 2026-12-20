@@ -12,6 +12,7 @@ import '../shop_status.dart';
 import '../theme.dart';
 import 'about_screen.dart';
 import 'notices_screen.dart';
+import 'update_prompt.dart';
 import 'task_detail_screen.dart';
 import 'staff_screen.dart' show changeMyPassword;
 import 'two_step.dart';
@@ -376,11 +377,24 @@ class _HomeShellState extends State<HomeShell> {
                 child: Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   SizedBox(
                     width: MediaQuery.textScalerOf(context).scale(1) > 1.1 ? double.infinity : 170,
-                    child: Text('Version {0} is available'.trf([u.version]),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    child: Text(
+                      _status.downloadingUpdate
+                          ? (_status.downloadProgress != null
+                              ? 'Downloading… {0}%'.trf([(_status.downloadProgress! * 100).round()])
+                              : 'Downloading…'.tr)
+                          : 'Version {0} is available'.trf([u.version]),
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
                   ),
-                  TextButton(onPressed: _status.openUpdate, child: Text('Download'.tr)),
-                  TextButton(onPressed: _status.putOffUpdate, child: Text('Later'.tr)),
+                  if (_status.downloadingUpdate)
+                    SizedBox(
+                      width: 110,
+                      child: LinearProgressIndicator(value: _status.downloadProgress),
+                    )
+                  else ...[
+                    TextButton(onPressed: () => promptAndInstallUpdate(context, _status), child: Text('Install'.tr)),
+                    TextButton(onPressed: _status.putOffUpdate, child: Text('Later'.tr)),
+                  ],
                 ]),
               ),
             ),

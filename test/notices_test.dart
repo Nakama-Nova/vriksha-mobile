@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -301,5 +302,65 @@ void main() {
       expect(NoticesScreen.when(iso(DateTime(2026, 10, 27, 14, 30)), now: now), '27 Oct 14:30');
       expect(NoticesScreen.when('garbage', now: now), '');
     });
+
+    test('in-app APK download verifies checksum, checks permission, and launches installer', () async {
+      final dir = await Directory.systemTemp.createTemp('vriksha_upd_');
+      addTearDown(() => dir.delete(recursive: true));
+      final native = _FakeNativeUpdater(dir.path, hash: 'deadbeef', canInstall: false);
+      final client = ApiClient(
+        'https://shop.test',
+        token: 't',
+        client: MockClient((r) async {
+          if (r.url.path.startsWith('/app/updates/mobile/download/')) {
+            return http.Response(jsonEncode({'url': 'https://cdn.example/app.apk'}), 200);
+          }
+          return http.Response.bytes([1, 2, 3, 4], 200);
+        }),
+      );
+      final dlClient = MockClient((_) async => http.Response.bytes([1, 2, 3, 4], 200));
+      final checker = UpdateChecker(client, native: native, httpClient: dlClient, installedVersion: () async => '1.0.0');
+      final u = AppUpdate('1.2.0', 'Fixes', 4, 'deadbeef');
+
+      // First attempt: needs Android install permission
+      final res1 = await checker.downloadAndInstall(u, isAndroidOverride: true);
+      expect(res1, InstallResult.needsPermission);
+      expect(native.installedPaths, isEmpty);
+
+      // Second attempt after permission granted: reuses verified APK and launches installer
+      native.canInstall = true;
+      final res2 = await checker.downloadAndInstall(u, isAndroidOverride: true);
+      expect(res2, InstallResult.started);
+      expect(native.installedPaths.single, endsWith('vriksha-desk-1.2.0.apk'));
+
+      // Checksum mismatch deletes the file and throws
+      native.hash = 'wrong';
+      await expectLater(
+        checker.downloadAndInstall(AppUpdate('1.3.0', '', 4, 'expected'), isAndroidOverride: true),
+        throwsA(isA<UpdateException>()),
+      );
+    });
   });
+}
+
+class _FakeNativeUpdater implements NativeUpdater {
+  _FakeNativeUpdater(this.dir, {required this.hash, required this.canInstall});
+  final String dir;
+  String hash;
+  bool canInstall;
+  final List<String> installedPaths = [];
+
+  @override
+  Future<String> cacheDir() async => dir;
+
+  @override
+  Future<String> sha256File(String path) async => hash;
+
+  @override
+  Future<bool> canRequestPackageInstalls() async => canInstall;
+
+  @override
+  Future<void> openInstallPermissionSettings() async {}
+
+  @override
+  Future<void> installApk(String path) async => installedPaths.add(path);
 }
