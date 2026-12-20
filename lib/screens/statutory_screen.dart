@@ -263,11 +263,11 @@ class _StatutoryScreenState extends State<StatutoryScreen> {
                 child: Text(_notice, style: TextStyle(fontSize: 13)),
               ),
               gap(),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton(
+              Wrap(spacing: 8, children: [
+                OutlinedButton(
                     onPressed: () => pushScoped(context, RatesScreen(ptStates: d.ptStates)), child: Text('Rates'.tr)),
-              ),
+                OutlinedButton(onPressed: () => pushScoped<void>(context, const MonthFilesPage()), child: Text('ESI and PF files'.tr)),
+              ]),
               gap(),
               searchBox((v) => setState(() => _search = v), 'Find a person'.tr),
               gap(),
@@ -738,5 +738,63 @@ class _PtSlabsScreenState extends State<PtSlabsScreen> {
           gap(),
           FilledButton(onPressed: _ready && !_busy ? _save : null, child: Text('Save table'.tr)),
         ]),
+      );
+}
+
+
+/// The month's ESI sheet and PF ECR file, with who is still missing a number.
+class MonthFilesPage extends StatefulWidget {
+  const MonthFilesPage({super.key});
+  @override
+  State<MonthFilesPage> createState() => _MonthFilesPageState();
+}
+
+class _MonthFilesPageState extends State<MonthFilesPage> {
+  String _month = _thisMonth();
+
+  @override
+  Widget build(BuildContext context) => Screen(
+        title: 'ESI and PF files'.tr,
+        body: Loader<Map>(
+          key: ValueKey(_month),
+          load: (api) async => await api.getJson('/statutory/files', {'month': _month.substring(0, 7)}) as Map,
+          builder: (c, f, reload) {
+            Widget missing(String title, Object? names) {
+              final list = (names as List? ?? const []).map((e) => '$e').toList();
+              return list.isEmpty ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 8), child: Text('$title: ${list.join(', ')}', style: const TextStyle(color: badRed)));
+            }
+            return ListView(padding: const EdgeInsets.all(16), children: [
+              DropdownButtonFormField<String>(
+                initialValue: _month,
+                items: [for (final m in monthChoices(DateTime.now(), back: 12, ahead: 0)) DropdownMenuItem(value: '${m.$2}', child: Text(m.$1))],
+                onChanged: (v) => setState(() => _month = v ?? _month),
+              ),
+              gap(),
+              heading('ESI'.tr),
+              kv('People'.tr, '${f['esi_people']}'),
+              kv('Wages'.tr, rupees(f['esi_wages'])),
+              kv('Employee share'.tr, rupees(f['esi_employee'])),
+              kv('Employer share'.tr, rupees(f['esi_employer'])),
+              heading('PF'.tr),
+              kv('People'.tr, '${f['pf_people']}'),
+              kv('Employee share'.tr, rupees(f['pf_employee'])),
+              kv('Employer share'.tr, rupees(f['pf_employer'])),
+              missing('No ESI number'.tr, f['missing_esi_number']),
+              missing('No UAN'.tr, f['missing_uan']),
+              missing('No days marked'.tr, f['no_days_marked']),
+              gap(),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                FilledButton(
+                    onPressed: () => shareFile(c, '/statutory/files/esi', 'ESI-${_month.substring(0, 7)}.csv', 'text/csv', query: {'month': _month.substring(0, 7)}),
+                    child: Text('ESI sheet'.tr)),
+                FilledButton(
+                    onPressed: () => shareFile(c, '/statutory/files/pf', 'PF-ECR-${_month.substring(0, 7)}.txt', 'text/plain', query: {'month': _month.substring(0, 7)}),
+                    child: Text('PF file'.tr)),
+              ]),
+              gap(),
+              hint('Have your accountant check these files before they go to the ESIC and EPFO sites.'.tr),
+            ]);
+          },
+        ),
       );
 }

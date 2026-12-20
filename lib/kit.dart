@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'api.dart';
 import 'live.dart';
@@ -151,6 +152,22 @@ Future<void> openPdf(BuildContext c, String path, String name) async {
     if (e.status != 401 && c.mounted) snack(c, e.message);
   } catch (_) {
     if (c.mounted) snack(c, 'The PDF could not be opened. Try again.'.tr);
+  }
+}
+
+/// Any file the server makes (a CSV, a text file, JSON) handed to the phone's share sheet.
+Future<void> shareFile(BuildContext c, String path, String name, String mime, {Map<String, String>? query}) async {
+  final api = AppScope.of(c).session.api;
+  try {
+    final bytes = await api.getBytes(query == null ? path : Uri(path: path, queryParameters: query).toString());
+    await SharePlus.instance.share(ShareParams(
+      files: [XFile.fromData(bytes, mimeType: mime, name: name)],
+      fileNameOverrides: [name],
+    ));
+  } on ApiException catch (e) {
+    if (e.status != 401 && c.mounted) snack(c, e.message);
+  } catch (_) {
+    if (c.mounted) snack(c, 'The file could not be opened. Try again.'.tr);
   }
 }
 
