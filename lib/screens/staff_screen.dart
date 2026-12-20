@@ -8,6 +8,7 @@ import '../widgets.dart';
 import 'documents_page.dart';
 import 'extra_roles_page.dart';
 import '../lang.dart';
+import 'workshop_screens.dart';
 
 List<(String, Object?)> get _roles => <(String, Object?)>[
   ('Owner'.tr, 'owner'),
@@ -138,6 +139,9 @@ class _StaffScreenState extends State<StaffScreen> {
             return rows;
           },
           builder: (c, rows, reload) => ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
+            OutlinedButton(
+                onPressed: () => pushScoped<void>(c, const ShiftsScreen()), child: Text('Shifts and holidays'.tr)),
+            gap(12),
             for (final u in rows)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),

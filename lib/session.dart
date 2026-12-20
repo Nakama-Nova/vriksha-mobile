@@ -114,6 +114,8 @@ const _navActions = <String, List<String>>{
   'demolition': ['demolition:building:read'],
   'places': ['inventory:stock_location:view'],
   'lab': ['lab:part:read'],
+  'production': ['production:job:read'],
+  'backup': ['system:backup:read'],
   'restoration': ['restoration:project:access'],
   'designs': ['restoration:project:access'],
   'machines': ['machines:tool:view'],
