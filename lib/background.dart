@@ -38,8 +38,9 @@ Future<void> checkInBackground({
   await loadLanguage(); // the notification is written in the person's language
   final session = await (loadSession ?? SessionStore.load)();
   if (session == null) return; // signed out
-  // The server refused the token: forget it, so later rounds stop and the app asks to sign in.
-  session.onExpired = () => unawaited((clearSession ?? SessionStore.clear)());
+  // The server refused the token: this round stops. The stored sign-in is NOT wiped from here, since
+  // the app (which renews it, and signs out if it really is over) may have a newer one meanwhile.
+  session.onExpired = () => unawaited((clearSession ?? () async {})());
   final alerts = alerter ?? SystemAlerts.instance;
   final api = (apiFor ?? (s) => s.api)(session);
   await NoticePoller(api, session.username, alerts).poll();
