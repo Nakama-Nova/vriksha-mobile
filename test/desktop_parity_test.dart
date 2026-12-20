@@ -41,7 +41,7 @@ void main() {
     expect(bySection['People and pay'], ['Attendance', 'Leave', 'Wages', 'Daily labour', 'Statutory pay', 'Staff']);
     expect(bySection['Money'], ['Expenses', 'Profit', 'Budgets', 'Accounts', 'Loans', 'Reports']);
     expect(bySection['Website'], ['Website editor', 'Journal']);
-    expect(bySection['Access'], ['Roles', 'Activity', 'Backup']);
+    expect(bySection['Access'], ['Shop settings', 'Roles', 'Activity', 'Backup']);
   });
 
   test('budgets: owner and manager look, nobody else; the rest of the desktop rules', () {
