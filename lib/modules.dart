@@ -34,6 +34,7 @@ import 'screens/tasks_screen.dart';
 import 'screens/till_screen.dart';
 import 'screens/timber_screen.dart';
 import 'screens/wages_screen.dart';
+import 'screens/website_screen.dart';
 import 'screens/workforce_screen.dart';
 import 'screens/workshop_screens.dart';
 import 'lang.dart';
@@ -91,6 +92,7 @@ List<Module> get modules => <Module>[
   Module('accounts', 'Accounts'.tr, '📒', (_) => const AccountsScreen(), section: 'Money'.tr),
   Module('loans', 'Loans'.tr, '🤝', (_) => const LoansScreen(), section: 'Money'.tr),
   Module('reports', 'Reports'.tr, '📊', (_) => const ReportsScreen(), section: 'Money'.tr),
+  Module('website', 'Website editor'.tr, '🌐', (_) => const WebsiteEditorScreen(), section: 'Website'.tr),
   Module('journal', 'Journal'.tr, '📰', (_) => const JournalScreen(), section: 'Website'.tr),
   Module('roles', 'Roles'.tr, '🔑', (_) => const RolesScreen(), section: 'Access'.tr),
   Module('activity', 'Activity'.tr, '🕘', (_) => const ActivityScreen(), section: 'Access'.tr),

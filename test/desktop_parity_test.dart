@@ -40,7 +40,7 @@ void main() {
     expect(bySection['Workshop'], ['Production', '3D Lab', 'Restoration', 'Designs', 'Machines and tools']);
     expect(bySection['People and pay'], ['Attendance', 'Leave', 'Wages', 'Daily labour', 'Statutory pay', 'Staff']);
     expect(bySection['Money'], ['Expenses', 'Profit', 'Budgets', 'Accounts', 'Loans', 'Reports']);
-    expect(bySection['Website'], ['Journal']);
+    expect(bySection['Website'], ['Website editor', 'Journal']);
     expect(bySection['Access'], ['Roles', 'Activity', 'Backup']);
   });
 

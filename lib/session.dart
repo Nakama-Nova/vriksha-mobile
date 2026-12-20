@@ -107,6 +107,7 @@ const _navActions = <String, List<String>>{
     'letters:purchase_receipt:issue', 'letters:completion_certificate:issue',
   ],
   'journal': ['site:journal:write'],
+  'website': ['site:content:manage'],
   'stock': ['items:item:read'],
   'materials': ['inventory:raw_material:read'],
   'purchases': ['purchases:purchase:create', 'finance:ledger:read'], // the accountant looks
