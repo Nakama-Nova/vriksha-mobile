@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../charts.dart';
 import '../kit.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -51,11 +52,52 @@ class _InsightsScreenState extends State<InsightsScreen> {
               kv('IGST', rupees(gst['igst_total'])),
               kv('Total tax'.tr, rupees(gst['total_tax'])),
             ])),
+            if (numOf(gst['total_tax']) > 0) ...[
+              gap(10),
+              DonutChartCard(
+                title: 'GST split'.tr,
+                subtitle: 'CGST vs SGST vs IGST'.tr,
+                slices: [
+                  DonutSlice(label: 'CGST', value: numOf(gst['cgst_total']).toDouble(), displayValue: rupees(gst['cgst_total']), color: okGreen),
+                  DonutSlice(label: 'SGST', value: numOf(gst['sgst_total']).toDouble(), displayValue: rupees(gst['sgst_total']), color: const Color(0xFF0E7490)),
+                  DonutSlice(label: 'IGST', value: numOf(gst['igst_total']).toDouble(), displayValue: rupees(gst['igst_total']), color: const Color(0xFFD97706)),
+                ],
+              ),
+            ],
             heading('Against the days before'.tr),
             hint('{0} to {1}, against {2} to {3}'.trf([
               showDate(cmp['start_date']), showDate(cmp['end_date']), showDate(cmp['previous_start']), showDate(cmp['previous_end'])
             ])),
             gap(6),
+            GroupedBarChartCard(
+              title: 'Period comparison'.tr,
+              subtitle: 'This period vs before'.tr,
+              legendA: 'This period'.tr,
+              legendB: 'Before'.tr,
+              groups: [
+                GroupedBarDatum(
+                  label: 'Sales'.tr,
+                  aValue: numOf(cur['revenue']).toDouble(),
+                  bValue: numOf(prev['revenue']).toDouble(),
+                  aText: rupees(cur['revenue']),
+                  bText: rupees(prev['revenue']),
+                ),
+                GroupedBarDatum(
+                  label: 'Average bill'.tr,
+                  aValue: numOf(cur['average_bill']).toDouble(),
+                  bValue: numOf(prev['average_bill']).toDouble(),
+                  aText: rupees(cur['average_bill']),
+                  bText: rupees(prev['average_bill']),
+                ),
+                GroupedBarDatum(
+                  label: 'Discount'.tr,
+                  aValue: numOf(cur['discount']).toDouble(),
+                  bValue: numOf(prev['discount']).toDouble(),
+                  aText: rupees(cur['discount']),
+                  bText: rupees(prev['discount']),
+                ),
+              ],
+            ),
             for (final r in [
               ('Sales'.tr, rupees(cur['revenue']), rupees(prev['revenue']), chg['revenue']),
               ('Bills'.tr, '${numOf(cur['orders']).toInt()}', '${numOf(prev['orders']).toInt()}', chg['orders']),
@@ -68,6 +110,20 @@ class _InsightsScreenState extends State<InsightsScreen> {
               ),
             heading('What each product earns'.tr),
             if (earn.isEmpty) hint('No sales in this period.'.tr),
+            if (earn.cast<Map>().any((p) => p['earned'] != null))
+              BarChartCard(
+                title: 'Top earners'.tr,
+                subtitle: 'Net earnings before tax'.tr,
+                items: [
+                  for (final p in earn.cast<Map>().where((p) => p['earned'] != null).take(6))
+                    BarDatum(
+                      label: '${p['name']}',
+                      value: numOf(p['earned']).toDouble().clamp(0, double.infinity),
+                      displayValue: '${rupees(p['earned'])} (${numOf(p['margin_pct']).toStringAsFixed(0)}%)',
+                      color: numOf(p['earned']) < 0 ? badRed : okGreen,
+                    ),
+                ],
+              ),
             for (final p in earn.cast<Map>())
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -84,6 +140,20 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 ),
               ),
             heading('Best buyers'.tr),
+            if (((cust['top'] as List?) ?? const []).isNotEmpty)
+              BarChartCard(
+                title: 'Top spenders'.tr,
+                subtitle: 'Highest spending buyers'.tr,
+                items: [
+                  for (final p in ((cust['top'] as List?) ?? const []).cast<Map>().take(6))
+                    BarDatum(
+                      label: '${p['name']}',
+                      value: numOf(p['spent']).toDouble(),
+                      displayValue: '${rupees(p['spent'])} (${numOf(p['bills']).toInt()})',
+                      color: brandGold,
+                    ),
+                ],
+              ),
             for (final p in ((cust['top'] as List?) ?? const []).cast<Map>())
               Padding(padding: const EdgeInsets.only(bottom: 8), child: _buyer(p)),
             if (((cust['top'] as List?) ?? const []).isEmpty) hint('No bills in this period.'.tr),
@@ -95,6 +165,22 @@ class _InsightsScreenState extends State<InsightsScreen> {
               Padding(padding: const EdgeInsets.only(bottom: 8), child: _buyer(p)),
             heading('How long stock will last'.tr),
             if (cover.isEmpty) hint('Nothing to show yet.'.tr),
+            if (cover.isNotEmpty)
+              BarChartCard(
+                title: 'Stock cover urgency'.tr,
+                subtitle: 'Days of free stock remaining'.tr,
+                items: [
+                  for (final s in cover.cast<Map>().take(6))
+                    BarDatum(
+                      label: '${s['name']}',
+                      value: numOf(s['days_left']).toDouble(),
+                      displayValue: '${numOf(s['days_left']).toInt()}d (${numOf(s['free_stock']).toInt()} left)',
+                      color: numOf(s['days_left']) <= 7
+                          ? badRed
+                          : (numOf(s['days_left']) <= 21 ? const Color(0xFFD97706) : okGreen),
+                    ),
+                ],
+              ),
             for (final s in cover.cast<Map>())
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -105,6 +191,25 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 ),
               ),
             heading('Shop, timber depot and demolition'.tr),
+            if (((lines['lines'] as List?) ?? const []).isNotEmpty)
+              GroupedBarChartCard(
+                title: 'Business lines'.tr,
+                subtitle: 'Money in vs money out'.tr,
+                legendA: 'Money in'.tr,
+                legendB: 'Money out'.tr,
+                colorA: okGreen,
+                colorB: const Color(0xFFD97706),
+                groups: [
+                  for (final l in ((lines['lines'] as List?) ?? const []).cast<Map>())
+                    GroupedBarDatum(
+                      label: '${l['name']}',
+                      aValue: numOf(l['income_total']).toDouble(),
+                      bValue: numOf(l['cost_total']).toDouble(),
+                      aText: rupees(l['income_total']),
+                      bText: rupees(l['cost_total']),
+                    ),
+                ],
+              ),
             for (final l in ((lines['lines'] as List?) ?? const []).cast<Map>())
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),

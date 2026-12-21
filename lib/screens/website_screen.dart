@@ -5,6 +5,7 @@ import '../kit.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../lang.dart';
+import 'website_builder_pages.dart';
 
 /// Change what the website says without touching its code. Nothing reaches visitors before it
 /// is published. Pictures are chosen on the desktop; everything else is here.
@@ -27,6 +28,11 @@ class WebsiteEditorScreen extends StatelessWidget {
         tile('Top bar message'.tr, 'The line at the very top'.tr, const _TopBarPage()),
         tile('Home banner'.tr, 'Headline, a few words and a button'.tr, const _BannerPage()),
         if (s.can('comments:comment:review')) tile('Customer reviews'.tr, 'Choose which show on the website'.tr, const _ReviewsPage()),
+        tile('Theme & layout'.tr, 'Theme preset, homepage sections and live widgets'.tr, const _CustomizerPage()),
+        tile('Custom pages'.tr, 'Create CMS pages at /p/slug'.tr, const PagesManagerPage()),
+        tile('Promo codes'.tr, 'Discount coupons for the cart'.tr, const PromosManagerPage()),
+        tile('Enquiry form'.tr, 'Custom fields on the Custom Orders form'.tr, const FormFieldsManagerPage()),
+        tile('Plugins & toggles'.tr, 'Enable modules and webhook alerts'.tr, const PluginsManagerPage()),
         tile('Product labels'.tr, 'New, Bestseller, Few left, Offer'.tr, const _RibbonsPage()),
       ]),
     );
@@ -325,6 +331,174 @@ class _RibbonsPageState extends State<_RibbonsPage> {
                 ),
               ),
           ]),
+        ),
+      );
+}
+
+// ---- theme & homepage section builder --------------------------------------
+
+class _CustomizerPage extends StatefulWidget {
+  const _CustomizerPage();
+  @override
+  State<_CustomizerPage> createState() => _CustomizerPageState();
+}
+
+class _CustomizerPageState extends State<_CustomizerPage> {
+  bool _loaded = false;
+  String _preset = 'heritage';
+  final _accent = TextEditingController();
+  bool _showVisitors = true;
+  bool _showClock = true;
+  bool _showMap = true;
+  List<Map<String, dynamic>> _sections = [];
+  List<Map<String, dynamic>> _presets = [];
+
+  @override
+  void dispose() {
+    _accent.dispose();
+    super.dispose();
+  }
+
+  void _hydrate(Map data) {
+    if (_loaded) return;
+    final theme = (data['theme'] as Map?) ?? {};
+    _preset = '${theme['preset'] ?? 'heritage'}';
+    _accent.text = '${theme['accent_color'] ?? ''}';
+    _showVisitors = theme['show_visitor_counter'] != false;
+    _showClock = theme['show_live_clock'] != false;
+    _showMap = theme['show_locations_map'] != false;
+    _sections = [
+      for (final s in ((data['sections'] as List?) ?? const []).cast<Map>())
+        {'id': '${s['id']}', 'label': '${s['label']}', 'enabled': s['enabled'] != false},
+    ];
+    _presets = [
+      for (final p in ((data['presets'] as List?) ?? const []).cast<Map>())
+        {'id': '${p['id']}', 'name': '${p['name']}', 'description': '${p['description']}'},
+    ];
+    _loaded = true;
+  }
+
+  void _move(int index, int delta) {
+    final next = index + delta;
+    if (next < 0 || next >= _sections.length) return;
+    setState(() {
+      final item = _sections.removeAt(index);
+      _sections.insert(next, item);
+    });
+  }
+
+  Future<void> _save({required bool publishNow}) async {
+    final api = AppScope.of(context).session.api;
+    final body = {
+      'theme': {
+        'preset': _preset,
+        'accent_color': _accent.text.trim(),
+        'show_visitor_counter': _showVisitors,
+        'show_live_clock': _showClock,
+        'show_locations_map': _showMap,
+      },
+      'sections': _sections,
+      'publish_now': publishNow,
+    };
+    await guard(
+      context,
+      () async => api.putJson('/site/customizer', body),
+      done: publishNow ? 'Theme & layout published'.tr : 'Draft saved'.tr,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Screen(
+        title: 'Theme & layout'.tr,
+        body: Loader<Map>(
+          load: (api) async => (await api.getJson('/site/customizer') as Map?) ?? {},
+          builder: (c, data, reload) {
+            _hydrate(data);
+            return ListView(padding: const EdgeInsets.all(16), children: [
+              heading('Theme preset'.tr),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final p in _presets)
+                    ChoiceChip(
+                      label: Text('${p['name']}'),
+                      selected: _preset == p['id'],
+                      onSelected: (_) => setState(() => _preset = '${p['id']}'),
+                    ),
+                ],
+              ),
+              if (_presets.any((p) => p['id'] == _preset)) ...[
+                gap(6),
+                hint('${_presets.firstWhere((p) => p['id'] == _preset)['description']}'),
+              ],
+              gap(12),
+              TextField(
+                controller: _accent,
+                decoration: InputDecoration(
+                  labelText: 'Accent colour (optional hex, e.g. #BF830B)'.tr,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              gap(12),
+              heading('Live website widgets'.tr),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Visitor counter in footer'.tr),
+                value: _showVisitors,
+                onChanged: (v) => setState(() => _showVisitors = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Live date & clock in footer'.tr),
+                value: _showClock,
+                onChanged: (v) => setState(() => _showClock = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('Store locations map on Contact page'.tr),
+                value: _showMap,
+                onChanged: (v) => setState(() => _showMap = v),
+              ),
+              heading('Homepage sections'.tr),
+              hint('Turn sections on/off or reorder them from top to bottom.'.tr),
+              gap(8),
+              for (var i = 0; i < _sections.length; i++)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: Switch(
+                      value: _sections[i]['enabled'] == true,
+                      onChanged: (v) => setState(() => _sections[i]['enabled'] = v),
+                    ),
+                    title: Text('${_sections[i]['label']}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.arrow_upward, size: 18),
+                          onPressed: i > 0 ? () => _move(i, -1) : null,
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.arrow_downward, size: 18),
+                          onPressed: i < _sections.length - 1 ? () => _move(i, 1) : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              gap(12),
+              FilledButton(
+                onPressed: () => _save(publishNow: true),
+                child: Text('Save & publish'.tr),
+              ),
+              gap(8),
+              OutlinedButton(
+                onPressed: () => _save(publishNow: false),
+                child: Text('Save draft'.tr),
+              ),
+            ]);
+          },
         ),
       );
 }

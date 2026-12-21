@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../charts.dart';
 import '../kit.dart';
 import '../theme.dart';
 import '../lang.dart';
@@ -49,12 +50,55 @@ class _ProfitScreenState extends State<ProfitScreen> {
                   rupees(numOf(r['partners_share']).abs())),
             if ((r['expenses_by_category'] as List).isNotEmpty) ...[
               gap(),
+              DonutChartCard(
+                title: 'Expense breakdown'.tr,
+                subtitle: 'Other expenses by category'.tr,
+                slices: [
+                  for (final x in r['expenses_by_category'] as List)
+                    DonutSlice(
+                      label: '${x['category']}',
+                      value: numOf(x['total']).toDouble(),
+                      displayValue: rupees(x['total']),
+                    ),
+                ],
+              ),
               Text(
                 'Expenses: {0}'.trf([[for (final x in r['expenses_by_category'] as List) '${x['category']} ${rupees(x['total'])}'].join('  ·  ')]),
                 style: const TextStyle(fontSize: 12, color: textMuted),
               ),
             ],
             heading('Month by month'.tr),
+            if ((r['months'] as List).isNotEmpty)
+              TrendChartCard(
+                title: 'Monthly trend'.tr,
+                subtitle: 'Sales, total costs, and net profit'.tr,
+                labels: [for (final m in r['months'] as List) '${m['month']}'],
+                series: [
+                  TrendSeries(
+                    label: 'Sales'.tr,
+                    values: [
+                      for (final m in r['months'] as List)
+                        numOf(m['sales']).toDouble() + numOf(m['other_income']).toDouble(),
+                    ],
+                    color: brandGold,
+                  ),
+                  TrendSeries(
+                    label: 'Costs'.tr,
+                    values: [
+                      for (final m in r['months'] as List)
+                        numOf(m['purchases']).toDouble() +
+                            numOf(m['wages']).toDouble() +
+                            numOf(m['expenses']).toDouble(),
+                    ],
+                    color: const Color(0xFFD97706),
+                  ),
+                  TrendSeries(
+                    label: 'Profit'.tr,
+                    values: [for (final m in r['months'] as List) numOf(m['profit']).toDouble()],
+                    color: okGreen,
+                  ),
+                ],
+              ),
             for (final m in r['months'] as List)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),

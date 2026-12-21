@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../charts.dart';
 import '../kit.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -35,6 +36,23 @@ class ReportsScreen extends StatelessWidget {
               gap(12),
               FilledButton(
                   onPressed: () => pushScoped<void>(c, const InsightsScreen()), child: Text('GST, earnings, buyers and stock cover'.tr)),
+              if (((dash['top_products'] as List?) ?? const []).isNotEmpty) ...[
+                gap(14),
+                BarChartCard(
+                  title: 'Top selling products'.tr,
+                  subtitle: 'Units sold across recent orders'.tr,
+                  items: [
+                    for (final p in ((dash['top_products'] as List?) ?? const []).take(6))
+                      BarDatum(
+                        label: '${p['name'] ?? ''}',
+                        value: numOf(p['quantity'] ?? p['total_sold'] ?? p['sold'] ?? p['revenue']).toDouble(),
+                        displayValue: p['revenue'] != null
+                            ? rupees(p['revenue'])
+                            : '${numOf(p['quantity'] ?? p['total_sold'] ?? p['sold']).toInt()}',
+                      ),
+                  ],
+                ),
+              ],
               heading('Low stock alerts'.tr),
               if (low.isEmpty) hint('Nothing is running low.'.tr),
               for (final i in low)
