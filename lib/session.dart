@@ -83,8 +83,8 @@ class Session {
         await prefs.remove('allowed');
         await prefs.remove('byPlace');
       }
-    } on TimeoutException {
-      // keep what was known
+    } catch (_) {
+      // keep what was known (TimeoutException, ClientException, SocketException, etc.)
     }
   }
 }
@@ -143,7 +143,12 @@ class SessionStore {
 
   static Future<Session?> load() async {
     final prefs = await SharedPreferences.getInstance();
-    final token = await _secure.read(key: 'token');
+    String? token;
+    try {
+      token = await _secure.read(key: 'token');
+    } catch (_) {
+      token = null;
+    }
     if (token == null) return null;
     final s = Session(apiBaseUrl, token, prefs.getString('username') ?? '',
         prefs.getString('role') ?? '', allowed: prefs.getStringList('allowed'));
