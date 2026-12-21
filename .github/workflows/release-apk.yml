@@ -90,3 +90,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "${GITHUB_REF_NAME}" "$APK" "$APK.sha256" --title "${GITHUB_REF_NAME}" --generate-notes
+
+      - name: Distribute via Firebase App Distribution (optional)
+        if: secrets.FIREBASE_APP_ID != '' && secrets.FIREBASE_SERVICE_CREDENTIALS != ''
+        uses: wzieba/Firebase-Distribution-Github-Action@v1
+        with:
+          appId: ${{ secrets.FIREBASE_APP_ID }}
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_CREDENTIALS }}
+          groups: staff
+          file: ${{ env.APK }}
