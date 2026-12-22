@@ -99,6 +99,55 @@ class _ProfitScreenState extends State<ProfitScreen> {
                   ),
                 ],
               ),
+            if ((r['months'] as List).isNotEmpty) ...[
+              Builder(builder: (_) {
+                final ms = (r['months'] as List).cast<Map>();
+                final recent = ms.length > 6 ? ms.sublist(ms.length - 6) : ms;
+                final salesList = [
+                  for (final m in recent) numOf(m['sales']).toDouble() + numOf(m['other_income']).toDouble(),
+                ];
+                final costList = [
+                  for (final m in recent)
+                    numOf(m['purchases']).toDouble() + numOf(m['wages']).toDouble() + numOf(m['expenses']).toDouble(),
+                ];
+                double project(List<double> vals, int step) {
+                  if (vals.isEmpty) return 0;
+                  final avg = vals.reduce((a, b) => a + b) / vals.length;
+                  final slope = vals.length >= 2 ? (vals.last - vals.first) / (vals.length - 1) : 0.0;
+                  final clampedSlope = slope.clamp(-avg * 0.25, avg * 0.25);
+                  return (avg + clampedSlope * step).clamp(0.0, double.infinity);
+                }
+
+                final pSales = [for (var i = 1; i <= 3; i++) project(salesList, i)];
+                final pCosts = [for (var i = 1; i <= 3; i++) project(costList, i)];
+                final pProfit = [for (var i = 0; i < 3; i++) pSales[i] - pCosts[i]];
+                final total90Profit = pProfit.reduce((a, b) => a + b);
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TrendChartCard(
+                      title: '30 / 60 / 90-day forecast'.tr,
+                      subtitle: 'Projected sales, costs & net cashflow'.tr,
+                      labels: const ['+30 days', '+60 days', '+90 days'],
+                      series: [
+                        TrendSeries(label: 'Sales'.tr, values: pSales, color: brandGold),
+                        TrendSeries(label: 'Costs'.tr, values: pCosts, color: const Color(0xFFD97706)),
+                        TrendSeries(label: 'Cashflow'.tr, values: pProfit, color: okGreen),
+                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: kv(
+                        'Projected 90-day net cashflow'.tr,
+                        rupees(total90Profit),
+                        color: total90Profit < 0 ? badRed : okGreen,
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ],
             for (final m in r['months'] as List)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
